@@ -3,6 +3,7 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import styles from "./page.module.css";
 import ProductThumbnail from "@/components/ProductThumbnail/ProductThumbnail";
+import AddToCartButton from "@/components/AddToCartButton/AddToCartButton";
 import {
   apiRequest,
   ApiError,
@@ -93,36 +94,12 @@ export default async function DetalheProduto({ params }: DetalheProdutoProps) {
           )}
 
           <p>{produto.description}</p>
-        
-        {/*          
-          // TODO (INTEGRACAO REDIS):
-          // Integrar o botão "Adicionar ao carrinho"
-          // com POST /api/cart/items.
-          //
-          // Utilizar o productId real e a quantidade
-          // selecionada pelo usuário.
-          //
-          // O carrinho visitante será identificado
-          // automaticamente pelo cookie HttpOnly.
-          //
-          // A interação deverá ficar em um Client Component.
-          // A validação definitiva do estoque será realizada
-          // pelo PostgreSQL durante o checkout.
-        */}
 
-          <div className={styles.compra}>
-            <input
-              type="number"
-              className={`campoBusca ${styles.quantidade}`}
-              min={1}
-              max={quantidadeDisponivel}
-              defaultValue={1}
-              disabled={estaEsgotado}
-            />
-            <button className="botao" disabled={estaEsgotado}>
-              Adicionar ao carrinho
-            </button>
-          </div>
+          <AddToCartButton
+            productId={produto._id}
+            esgotado={estaEsgotado}
+            quantidadeMaxima={quantidadeDisponivel}
+          />
         </div>
       </div>
     </div>

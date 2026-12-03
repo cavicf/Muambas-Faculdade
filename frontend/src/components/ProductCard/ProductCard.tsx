@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import styles from "./ProductCard.module.css";
 import ProductThumbnail from "@/components/ProductThumbnail/ProductThumbnail";
+import AddToCartButton from "@/components/AddToCartButton/AddToCartButton";
 import type { CatalogProduct } from "@/services/api";
 import { formatarPreco } from "@/utils/formatarPreco";
 
@@ -39,22 +40,8 @@ export default function ProductCard({ produto }: ProductCardProps) {
       <p className={estaEsgotado ? styles.esgotado : styles.disponibilidade}>
         {produto.availabilityStatus}
       </p>
-    {/*
-      // TODO (INTEGRACAO REDIS):
-      // Conectar o botão "Adicionar" ao endpoint
-      // POST /api/cart/items.
-      //
-      // Enviar o ID real do produto e a quantidade.
-      //
-      // O backend será responsável por criar automaticamente
-      // o cookie do visitante, caso ainda não exista.
-      //
-      // Para adicionar eventos de clique, utilizar um
-      // Client Component com "use client".
-    */}
-      <button className="botao" disabled={estaEsgotado}>
-        Adicionar
-      </button>
+
+      <AddToCartButton productId={produto._id} esgotado={estaEsgotado} />
     </div>
   );
 }
