@@ -137,15 +137,6 @@
   text-align: center;
 }
 
-/* Aviso enquanto o checkout visual
-   ainda não estiver integrado */
-.observacao {
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--texto-claro);
-  text-align: center;
-}
-
 /* ==========================================
    MENSAGENS DE ESTOQUE E ERROS
    ========================================== */

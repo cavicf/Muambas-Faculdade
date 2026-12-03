@@ -18,8 +18,34 @@
   font-size: 14px;
 }
 
-.rotulo textarea {
-  resize: vertical;
+.opcaoEndereco {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.linkNovoEndereco {
+  align-self: flex-start;
+  border: none;
+  background: none;
+  color: var(--azul);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.camposEndereco {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.camposEndereco .erro,
+.camposEndereco button {
+  grid-column: 1 / -1;
+}
+
+.erro {
+  color: var(--vermelho);
 }
 
 .resumo {

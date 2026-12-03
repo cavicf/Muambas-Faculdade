@@ -35,14 +35,6 @@
   color: var(--vermelho);
 }
 
-.compra {
-  display: flex;
-  gap: 12px;
-}
-
-.quantidade {
-  width: 80px;
-}
 
 .imagem {
   width: 100%;
