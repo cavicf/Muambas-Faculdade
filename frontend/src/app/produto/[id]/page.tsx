@@ -1,8 +1,14 @@
 import Link from "next/link";
+import Image from "next/image";
 import { notFound } from "next/navigation";
 import styles from "./page.module.css";
 import ProductThumbnail from "@/components/ProductThumbnail/ProductThumbnail";
-import { categorias, estoque, produtos } from "@/mocks/mock-data";
+import {
+  apiRequest,
+  ApiError,
+  type CatalogProduct,
+  type StockLevel
+} from "@/services/api";
 import { formatarPreco } from "@/utils/formatarPreco";
 
 type DetalheProdutoProps = {
@@ -12,20 +18,36 @@ type DetalheProdutoProps = {
 export default async function DetalheProduto({ params }: DetalheProdutoProps) {
   const { id } = await params;
 
-  const produto = produtos.find((produto) => produto._id === id);
-  if (!produto) {
-    notFound();
+  let produto: CatalogProduct;
+
+  try {
+    produto = await apiRequest<CatalogProduct>(
+      `/api/products/${encodeURIComponent(id)}`
+    );
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) {
+      notFound();
+    }
+
+    return (
+      <p className={styles.esgotado} role="alert">
+        Não foi possível carregar o produto.
+      </p>
+    );
   }
 
-  const categoria = categorias.find(
-    (categoria) => categoria._id === produto.categoryId
-  );
-  const estoqueDoProduto = estoque.find(
-    (item) => item.product_id === produto._id
-  );
-  const quantidadeDisponivel = estoqueDoProduto
-    ? estoqueDoProduto.quantity_available
-    : 0;
+  let quantidadeDisponivel = 0;
+  let estoqueConsultado = true;
+
+  try {
+    const estoque = await apiRequest<StockLevel>(
+      `/api/inventory/${encodeURIComponent(id)}`
+    );
+    quantidadeDisponivel = estoque.quantityAvailable;
+  } catch {
+    estoqueConsultado = false;
+  }
+
   const estaEsgotado = quantidadeDisponivel === 0;
 
   return (
@@ -35,21 +57,34 @@ export default async function DetalheProduto({ params }: DetalheProdutoProps) {
       </Link>
 
       <div className={styles.conteudo}>
-        <ProductThumbnail
-          title={produto.title}
-          categoryId={produto.categoryId}
-        />
+        {produto.image ? (
+          <Image
+            src={produto.image}
+            alt={produto.title}
+            width={600}
+            height={600}
+            unoptimized
+            className={styles.imagem}
+          />
+        ) : (
+          <ProductThumbnail
+            title={produto.title}
+            categoryId={produto.category.slug}
+          />
+        )}
 
         <div className={styles.informacoes}>
           <p className={styles.marcaECategoria}>
-            {produto.vendor} · {categoria?.name}
+            {produto.brand} · {produto.category.name}
           </p>
 
           <h1>{produto.title}</h1>
 
           <p className={styles.preco}>{formatarPreco(produto.price)}</p>
 
-          {estaEsgotado ? (
+          {!estoqueConsultado ? (
+            <p className={styles.esgotado}>Estoque indisponível no momento</p>
+          ) : estaEsgotado ? (
             <p className={styles.esgotado}>Esgotado</p>
           ) : (
             <p className={styles.disponibilidade}>

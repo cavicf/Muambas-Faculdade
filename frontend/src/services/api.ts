@@ -40,6 +40,19 @@ export interface CatalogProduct {
   };
 }
 
+// MongoDB: categoria com a quantidade de produtos
+export interface CategorySummary {
+    _id: string;
+    name: string;
+    productCount: number;
+  }
+
+  // MongoDB: opções dos filtros do catálogo
+  export interface FilterOptions {
+    brands: string[];
+    maxPrice: number;
+  }
+
 // PostgreSQL: estoque oficial.
 export interface StockLevel {
   productId: string;

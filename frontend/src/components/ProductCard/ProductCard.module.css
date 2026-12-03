@@ -4,6 +4,14 @@
   gap: 4px;
 }
 
+.imagem {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
 .marca {
   margin-top: 8px;
   font-size: 12px;
