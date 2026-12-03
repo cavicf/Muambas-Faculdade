@@ -1,3 +1,8 @@
+
+/* ==========================================
+   TÍTULO E NAVEGAÇÃO
+   ========================================== */
+
 .titulo {
   margin-bottom: 16px;
 }
@@ -8,6 +13,10 @@
   color: var(--azul);
   text-decoration: underline;
 }
+
+/* ==========================================
+   ESTRUTURA PRINCIPAL DO CARRINHO
+   ========================================== */
 
 .conteudo {
   display: grid;
@@ -22,6 +31,10 @@
   gap: 10px;
 }
 
+/* ==========================================
+   ITEM DO CARRINHO
+   ========================================== */
+
 .item {
   display: flex;
   align-items: center;
@@ -34,6 +47,14 @@
   flex-shrink: 0;
 }
 
+/* Imagem real recuperada do MongoDB */
+.imagemProduto {
+  width: 52px;
+  height: 52px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
 .nome {
   flex: 1;
 }
@@ -42,6 +63,17 @@
   font-size: 12px;
   color: var(--texto-claro);
 }
+
+/* Estoque consultado no PostgreSQL */
+.disponibilidade {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--texto-claro);
+}
+
+/* ==========================================
+   CONTROLE DE QUANTIDADE
+   ========================================== */
 
 .quantidade {
   display: flex;
@@ -58,6 +90,15 @@
   cursor: pointer;
 }
 
+.botaoQuantidade:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ==========================================
+   SUBTOTAL E REMOÇÃO
+   ========================================== */
+
 .subtotal {
   width: 90px;
   text-align: right;
@@ -72,6 +113,15 @@
   cursor: pointer;
 }
 
+.remover:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ==========================================
+   RESUMO DA COMPRA
+   ========================================== */
+
 .resumo {
   display: flex;
   flex-direction: column;
@@ -85,4 +135,54 @@
 
 .finalizar {
   text-align: center;
+}
+
+/* Aviso enquanto o checkout visual
+   ainda não estiver integrado */
+.observacao {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--texto-claro);
+  text-align: center;
+}
+
+/* ==========================================
+   MENSAGENS DE ESTOQUE E ERROS
+   ========================================== */
+
+/* Exibida quando a quantidade solicitada
+   é maior que o estoque disponível */
+.avisoEstoque {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--vermelho);
+}
+
+/* Exibida quando uma requisição falha */
+.erro {
+  margin-bottom: 16px;
+  padding: 12px;
+  color: var(--vermelho);
+  background: #fff0ef;
+  border: 1px solid #f2c6c1;
+  border-radius: 6px;
+}
+
+/* ==========================================
+   RESPONSIVIDADE
+   ========================================== */
+
+@media (max-width: 700px) {
+  .conteudo {
+    grid-template-columns: 1fr;
+  }
+
+  .item {
+    flex-wrap: wrap;
+  }
+
+  .subtotal {
+    width: auto;
+    margin-left: auto;
+  }
 }

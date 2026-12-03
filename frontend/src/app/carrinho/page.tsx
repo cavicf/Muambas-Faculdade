@@ -1,60 +1,240 @@
+//A página:
+//Consulta o carrinho real no Redis ao ser aberta.
+//Utiliza os IDs do carrinho para buscar os produtos no MongoDB.
+//Exibe as imagens, os nomes e os preços reais.
+//Consulta o estoque atual no PostgreSQL.
+//Atualiza a quantidade ao clicar em + e −.
+//Remove produtos do Redis.
+//Calcula os subtotais e o total com os preços do catálogo.
+//Impede o aumento de quantidade quando o estoque consultado não permite.
+
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
+
 import styles from "./page.module.css";
+
 import ProductThumbnail from "@/components/ProductThumbnail/ProductThumbnail";
-import { carrinho, produtos, Product } from "@/mocks/mock-data";
 import { formatarPreco } from "@/utils/formatarPreco";
 
-// TODO (INTEGRACAO REDIS):
-// Substituir o carrinho estático de @/mocks/mock-data
-// pela consulta ao backend: GET /api/cart.
-//
-// O backend identifica automaticamente o visitante
-// pelo cookie HttpOnly "muambas_guest".
-//
-// Na integração pelo navegador, enviar as requisições
-// com credentials: "include".
-//
-// Os itens retornados pelo Redis contêm apenas
-// productId e quantity. Consultar os dados completos
-// dos produtos no MongoDB por meio da API do catálogo,
-// para apresentar nome, imagem, preço e subtotal.
-//
-// Conectar também os botões de aumentar, diminuir
-// e remover às rotas PATCH e DELETE do carrinho.
-//
-// OBSERVACAO:
-// Como esta página é atualmente um Server Component
-// do Next.js, definir a estratégia de integração:
-// componente cliente para interações ou rotas internas
-// que encaminhem corretamente os cookies.
+import {
+  apiRequest,
+  fetchBatch,
+  type CartResponse,
+  type CatalogProduct,
+  type StockLevel
+} from "@/services/api";
 
-type ItemDoCarrinho = {
-  produto: Product;
-  quantidade: number;
-  subtotal: number;
+type CartDetails = {
+  products: Record<string, CatalogProduct>;
+  inventory: Record<string, number>;
 };
 
+// Recupera os detalhes dos itens armazenados no Redis.
+async function getCartDetails(
+  cart: CartResponse
+): Promise<CartDetails> {
+  const ids = cart.items.map((item) => item.productId);
+
+  if (ids.length === 0) {
+    return {
+      products: {},
+      inventory: {}
+    };
+  }
+
+  // MongoDB: nomes, preços e imagens.
+  // PostgreSQL: quantidades disponíveis.
+  const [products, stocks] = await Promise.all([
+    fetchBatch<CatalogProduct>("/api/products/batch", ids),
+    fetchBatch<StockLevel>("/api/inventory/batch", ids)
+  ]);
+
+  return {
+    products: Object.fromEntries(
+      products.map((product) => [product._id, product])
+    ),
+    inventory: Object.fromEntries(
+      stocks.map((stock) => [
+        stock.productId,
+        stock.quantityAvailable
+      ])
+    )
+  };
+}
+
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error
+    ? error.message
+    : "Ocorreu um erro inesperado.";
+}
+
 export default function Carrinho() {
-  const itensDoCarrinho: ItemDoCarrinho[] = [];
-  let total = 0;
+  const [cart, setCart] = useState<CartResponse | null>(null);
 
-  for (const productId in carrinho) {
-    const produto = produtos.find((produto) => produto._id === productId);
+  const [products, setProducts] = useState<
+    Record<string, CatalogProduct>
+  >({});
 
-    if (produto) {
-      const quantidade = carrinho[productId];
-      const subtotal = produto.price * quantidade;
+  const [inventory, setInventory] = useState<
+    Record<string, number>
+  >({});
 
-      itensDoCarrinho.push({ produto, quantidade, subtotal });
-      total += subtotal;
+  const [loading, setLoading] = useState(true);
+
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const [error, setError] = useState<string | null>(null);
+
+  // ==========================================
+  // 1. CARREGAR O CARRINHO AO ABRIR A PÁGINA
+  // ==========================================
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadCart() {
+      try {
+        const currentCart = await apiRequest<CartResponse>(
+          "/api/cart"
+        );
+
+        const details = await getCartDetails(currentCart);
+
+        if (!active) {
+          return;
+        }
+
+        setCart(currentCart);
+        setProducts(details.products);
+        setInventory(details.inventory);
+      } catch (err) {
+        if (active) {
+          setError(getErrorMessage(err));
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void loadCart();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // ==========================================
+  // 2. ATUALIZAR A QUANTIDADE NO REDIS
+  // ==========================================
+
+  async function updateQuantity(
+    productId: string,
+    quantity: number
+  ) {
+    if (busyId !== null) {
+      return;
+    }
+
+    setBusyId(productId);
+    setError(null);
+
+    try {
+      const updatedCart = await apiRequest<CartResponse>(
+        `/api/cart/items/${encodeURIComponent(productId)}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ quantity })
+        }
+      );
+
+      const details = await getCartDetails(updatedCart);
+
+      setCart(updatedCart);
+      setProducts(details.products);
+      setInventory(details.inventory);
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setBusyId(null);
     }
   }
 
-  if (itensDoCarrinho.length === 0) {
+  // ==========================================
+  // 3. REMOVER UM PRODUTO DO REDIS
+  // ==========================================
+
+  async function removeItem(productId: string) {
+    if (busyId !== null) {
+      return;
+    }
+
+    setBusyId(productId);
+    setError(null);
+
+    try {
+      const updatedCart = await apiRequest<CartResponse>(
+        `/api/cart/items/${encodeURIComponent(productId)}`,
+        {
+          method: "DELETE"
+        }
+      );
+
+      const details = await getCartDetails(updatedCart);
+
+      setCart(updatedCart);
+      setProducts(details.products);
+      setInventory(details.inventory);
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  // ==========================================
+  // 4. ESTADOS DE CARREGAMENTO E ERRO
+  // ==========================================
+
+  if (loading) {
+    return (
+      <div>
+        <h2 className={styles.titulo}>Meu carrinho</h2>
+        <p>Carregando seu carrinho...</p>
+      </div>
+    );
+  }
+
+  if (cart === null) {
+    return (
+      <div>
+        <h2 className={styles.titulo}>Meu carrinho</h2>
+
+        <p className={styles.erro} role="alert">
+          {error ?? "Não foi possível carregar o carrinho."}
+        </p>
+
+        <button
+          type="button"
+          className="botao"
+          onClick={() => window.location.reload()}
+        >
+          Tentar novamente
+        </button>
+      </div>
+    );
+  }
+
+  if (cart.items.length === 0) {
     return (
       <div>
         <h2 className={styles.titulo}>Meu carrinho</h2>
         <p>Seu carrinho está vazio.</p>
+
         <Link href="/" className={styles.linkCatalogo}>
           Ver produtos
         </Link>
@@ -62,39 +242,171 @@ export default function Carrinho() {
     );
   }
 
+  // ==========================================
+  // 5. CALCULAR O TOTAL
+  // ==========================================
+
+  const total = cart.items.reduce((sum, item) => {
+    const product = products[item.productId];
+
+    if (!product) {
+      return sum;
+    }
+
+    return sum + product.price * item.quantity;
+  }, 0);
+
+  // Verifica se há produtos ausentes ou sem estoque.
+  // A verificação definitiva ocorre no checkout.
+  const hasStockProblem = cart.items.some((item) => {
+    const product = products[item.productId];
+    const available = inventory[item.productId];
+
+    return (
+      !product ||
+      available === undefined ||
+      item.quantity > available
+    );
+  });
+
+  // ==========================================
+  // 6. EXIBIR O CARRINHO
+  // ==========================================
+
   return (
     <div>
       <h2 className={styles.titulo}>Meu carrinho</h2>
 
+      {error && (
+        <p className={styles.erro} role="alert">
+          {error}
+        </p>
+      )}
+
       <div className={styles.conteudo}>
         <div className={styles.lista}>
-          {itensDoCarrinho.map((item) => (
-            <div key={item.produto._id} className={`card ${styles.item}`}>
-              <div className={styles.miniatura}>
-                <ProductThumbnail
-                  title={item.produto.title}
-                  categoryId={item.produto.categoryId}
-                />
-              </div>
+          {cart.items.map((item) => {
+            const product = products[item.productId];
 
-              <div className={styles.nome}>
-                <p>{item.produto.title}</p>
-                <p className={styles.precoUnitario}>
-                  {formatarPreco(item.produto.price)} un.
+            const available = inventory[item.productId];
+
+            const subtotal = product
+              ? product.price * item.quantity
+              : 0;
+
+            const canIncrease =
+              Boolean(product) &&
+              available !== undefined &&
+              item.quantity < Math.min(99, available);
+
+            const insufficientStock =
+              available !== undefined &&
+              item.quantity > available;
+
+            return (
+              <div
+                key={item.productId}
+                className={`card ${styles.item}`}
+              >
+                <div className={styles.miniatura}>
+                  {product?.image ? (
+                    <Image
+                      src={product.image}
+                      alt={product.title}
+                      width={52}
+                      height={52}
+                      unoptimized
+                      className={styles.imagemProduto}
+                    />
+                  ) : (
+                    <ProductThumbnail
+                      title={product?.title ?? item.productId}
+                      categoryId={product?.category.slug ?? ""}
+                    />
+                  )}
+                </div>
+
+                <div className={styles.nome}>
+                  <p>
+                    {product?.title ?? "Produto indisponível"}
+                  </p>
+
+                  <p className={styles.precoUnitario}>
+                    {product
+                      ? `${formatarPreco(product.price)} un.`
+                      : item.productId}
+                  </p>
+
+                  <p className={styles.disponibilidade}>
+                    {available === undefined
+                      ? "Estoque não cadastrado"
+                      : `Disponíveis: ${available}`}
+                  </p>
+
+                  {insufficientStock && (
+                    <p className={styles.avisoEstoque}>
+                      Quantidade acima do estoque disponível.
+                    </p>
+                  )}
+                </div>
+
+                <div className={styles.quantidade}>
+                  <button
+                    type="button"
+                    className={styles.botaoQuantidade}
+                    disabled={busyId !== null}
+                    onClick={() =>
+                      void updateQuantity(
+                        item.productId,
+                        item.quantity - 1
+                      )
+                    }
+                    aria-label={`Diminuir quantidade de ${
+                      product?.title ?? item.productId
+                    }`}
+                  >
+                    −
+                  </button>
+
+                  <span>{item.quantity}</span>
+
+                  <button
+                    type="button"
+                    className={styles.botaoQuantidade}
+                    disabled={
+                      busyId !== null || !canIncrease
+                    }
+                    onClick={() =>
+                      void updateQuantity(
+                        item.productId,
+                        item.quantity + 1
+                      )
+                    }
+                    aria-label={`Aumentar quantidade de ${
+                      product?.title ?? item.productId
+                    }`}
+                  >
+                    +
+                  </button>
+                </div>
+
+                <p className={styles.subtotal}>
+                  {product ? formatarPreco(subtotal) : "—"}
                 </p>
+
+                <button
+                  type="button"
+                  className={styles.remover}
+                  disabled={busyId !== null}
+                  onClick={() =>
+                    void removeItem(item.productId)
+                  }
+                >
+                  Remover
+                </button>
               </div>
-
-              <div className={styles.quantidade}>
-                <button className={styles.botaoQuantidade}>−</button>
-                <span>{item.quantidade}</span>
-                <button className={styles.botaoQuantidade}>+</button>
-              </div>
-
-              <p className={styles.subtotal}>{formatarPreco(item.subtotal)}</p>
-
-              <button className={styles.remover}>Remover</button>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         <div className={`card ${styles.resumo}`}>
@@ -103,12 +415,26 @@ export default function Carrinho() {
             <strong>{formatarPreco(total)}</strong>
           </div>
 
-          <Link href="/checkout" className={`botao ${styles.finalizar}`}>
+          {hasStockProblem && (
+            <p className={styles.avisoEstoque}>
+              Revise os produtos sem estoque suficiente.
+            </p>
+          )}
+
+          <button
+            type="button"
+            className={`botao ${styles.finalizar}`}
+            disabled
+            title="Checkout visual em integração"
+          >
             Finalizar compra
-          </Link>
+          </button>
+
+          <p className={styles.observacao}>
+            O checkout pelo site será integrado na próxima etapa.
+          </p>
         </div>
       </div>
     </div>
   );
 }
-

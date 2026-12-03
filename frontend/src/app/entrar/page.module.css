@@ -1,8 +1,10 @@
+
 .formulario {
   display: flex;
   flex-direction: column;
   gap: 10px;
   width: 300px;
+  max-width: 100%;
   margin: 20px auto;
 }
 
@@ -26,4 +28,22 @@
   background: var(--azul);
   border-color: var(--azul);
   color: white;
+}
+
+.erro {
+  padding: 10px;
+  border: 1px solid #f2c6c1;
+  border-radius: 6px;
+  background: #fff0ef;
+  color: var(--vermelho);
+  font-size: 13px;
+}
+
+.sucesso {
+  padding: 10px;
+  border: 1px solid #b8dfc1;
+  border-radius: 6px;
+  background: #edf8ef;
+  color: #206837;
+  font-size: 13px;
 }
