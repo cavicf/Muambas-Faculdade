@@ -1,59 +1,185 @@
+
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
+
 import styles from "./page.module.css";
-import {
-  itensPedido,
-  pagamentos,
-  pedidos,
-  usuarioLogado
-} from "@/mocks/mock-data";
+
+import { apiRequest } from "@/services/api";
+import type { Order } from "@/services/checkout";
+
 import { formatarData } from "@/utils/formatarData";
 import { formatarPreco } from "@/utils/formatarPreco";
 
 export default function MeusPedidos() {
-  const pedidosDoUsuario = pedidos.filter(
-    (pedido) => pedido.user_id === usuarioLogado?.id
-  );
-  pedidosDoUsuario.sort((pedidoA, pedidoB) => pedidoB.id - pedidoA.id);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  if (pedidosDoUsuario.length === 0) {
+  const [error, setError] =
+    useState<string | null>(null);
+
+  const [retryCount, setRetryCount] = useState(0);
+
+  // ==========================================
+  // 1. CONSULTAR PEDIDOS NO POSTGRESQL
+  // ==========================================
+
+  useEffect(() => {
+    let active = true;
+
+    void apiRequest<Order[]>("/api/orders")
+      .then((result) => {
+        if (!active) return;
+
+        setOrders(result);
+        setError(null);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Não foi possível carregar seus pedidos."
+        );
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [retryCount]);
+
+  // ==========================================
+  // 2. ESTADO DE CARREGAMENTO
+  // ==========================================
+
+  if (loading) {
+    return (
+      <div>
+        <h2 className={styles.titulo}>
+          Meus pedidos
+        </h2>
+
+        <p>Carregando histórico de pedidos...</p>
+      </div>
+    );
+  }
+
+  // ==========================================
+  // 3. TRATAMENTO DE ERROS
+  // ==========================================
+
+  if (error) {
     return (
       <div className="card">
         <h2>Meus pedidos</h2>
-        <p>Você ainda não fez nenhum pedido.</p>
-        <Link href="/" className={styles.linkCatalogo}>
+
+        <p
+          role="alert"
+          style={{
+            color: "var(--vermelho)",
+            marginTop: 12
+          }}
+        >
+          {error}
+        </p>
+
+        <button
+          type="button"
+          className="botao"
+          style={{ marginTop: 16 }}
+          onClick={() => {
+            setLoading(true);
+            setError(null);
+            setRetryCount((current) => current + 1);
+          }}
+        >
+          Tentar novamente
+        </button>
+      </div>
+    );
+  }
+
+  // ==========================================
+  // 4. USUÁRIO SEM PEDIDOS
+  // ==========================================
+
+  if (orders.length === 0) {
+    return (
+      <div className="card">
+        <h2>Meus pedidos</h2>
+
+        <p style={{ marginTop: 12 }}>
+          Você ainda não fez nenhum pedido.
+        </p>
+
+        <Link
+          href="/"
+          className={styles.linkCatalogo}
+        >
           Ver produtos
         </Link>
       </div>
     );
   }
 
+  // Exibir pedidos mais recentes primeiro.
+  const sortedOrders = [...orders].sort(
+    (a, b) => b.id - a.id
+  );
+
+  // ==========================================
+  // 5. HISTÓRICO REAL DE PEDIDOS
+  // ==========================================
+
   return (
     <div>
-      <h2 className={styles.titulo}>Meus pedidos</h2>
+      <h2 className={styles.titulo}>
+        Meus pedidos
+      </h2>
 
       <div className={styles.lista}>
-        {pedidosDoUsuario.map((pedido, posicao) => {
-          const itensDoPedido = itensPedido.filter(
-            (item) => item.order_id === pedido.id
+        {sortedOrders.map((order, index) => {
+          const numero = String(order.id).padStart(
+            3,
+            "0"
           );
-          const pagamento = pagamentos.find(
-            (pagamento) => pagamento.order_id === pedido.id
-          );
-          const numeroDoPedido = String(pedido.id).padStart(3, "0");
+
           const statusFormatado =
-            pedido.status[0].toUpperCase() + pedido.status.slice(1);
-          const ehOMaisRecente = posicao === 0;
+            order.status.charAt(0).toUpperCase() +
+            order.status.slice(1);
+
+          const paymentMethods = order.payments
+            .map((payment) => payment.method)
+            .join(", ");
 
           return (
-            <details key={pedido.id} className="card" open={ehOMaisRecente}>
+            <details
+              key={order.id}
+              className="card"
+              open={index === 0}
+            >
               <summary className={styles.cabecalho}>
-                <strong>Pedido #{numeroDoPedido}</strong>
+                <strong>
+                  Pedido #{numero}
+                </strong>
+
                 <span className={styles.data}>
-                  {formatarData(pedido.created_at)}
+                  {formatarData(order.createdAt)}
                 </span>
-                <span className={styles.status}>{statusFormatado}</span>
+
+                <span className={styles.status}>
+                  {statusFormatado}
+                </span>
+
                 <strong className={styles.total}>
-                  {formatarPreco(pedido.total_amount)}
+                  {formatarPreco(order.totalAmount)}
                 </strong>
               </summary>
 
@@ -61,27 +187,49 @@ export default function MeusPedidos() {
                 <thead>
                   <tr>
                     <th>Item</th>
-                    <th>Qtd</th>
+                    <th>Qtd.</th>
                     <th>Preço un.</th>
                     <th>Subtotal</th>
                   </tr>
                 </thead>
+
                 <tbody>
-                  {itensDoPedido.map((item) => (
+                  {order.items.map((item) => (
                     <tr key={item.id}>
-                      <td>{item.product_title}</td>
+                      <td>{item.productTitle}</td>
+
                       <td>{item.quantity}</td>
-                      <td>{formatarPreco(item.unit_price)}</td>
-                      <td>{formatarPreco(item.subtotal)}</td>
+
+                      <td>
+                        {formatarPreco(item.unitPrice)}
+                      </td>
+
+                      <td>
+                        {formatarPreco(item.subtotal)}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
 
               <p className={styles.entrega}>
-                Entrega: {pedido.shipping_address_snapshot} · Pagamento:{" "}
-                {pagamento?.method}
+                Entrega:{" "}
+                {order.shippingAddressSnapshot}
               </p>
+
+              <p className={styles.entrega}>
+                Pagamento:{" "}
+                {paymentMethods || "Não informado"}
+              </p>
+
+              {order.payments.map((payment) => (
+                <p
+                  key={payment.id}
+                  className={styles.entrega}
+                >
+                  {payment.method}: {payment.status}
+                </p>
+              ))}
             </details>
           );
         })}

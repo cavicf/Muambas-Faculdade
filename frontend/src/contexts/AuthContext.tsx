@@ -102,12 +102,45 @@ export function AuthProvider({
     }
   }, []);
 
-  // Identifica o usuário quando a aplicação é aberta.
+  // Verifica a sessão quando a aplicação é aberta.
   useEffect(() => {
-    void refreshAuth().catch(() => {
-      // Erro já registrado em authError.
-    });
-  }, [refreshAuth]);
+    let active = true;
+
+    void apiRequest<AuthUser>("/api/auth/me")
+      .then((currentUser) => {
+        if (!active) return;
+
+        setUser(currentUser);
+        setAuthError(null);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+
+        if (
+          error instanceof ApiError &&
+          error.status === 401
+        ) {
+          setUser(null);
+          setAuthError(null);
+          return;
+        }
+
+        setAuthError(
+          error instanceof Error
+            ? error.message
+            : "Não foi possível verificar a sessão."
+        );
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Login real: PostgreSQL + sessão Redis.
   const login = useCallback(

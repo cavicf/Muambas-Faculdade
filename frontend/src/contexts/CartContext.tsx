@@ -112,10 +112,46 @@ export function CartProvider({
       return;
     }
 
-    void refreshCart().catch(() => {
-      // Erro disponível no contexto.
-    });
-  }, [scope, refreshCart]);
+    let active = true;
+    const currentRequest = ++requestId.current;
+
+    void apiRequest<CartResponse>("/api/cart")
+      .then((result) => {
+        if (
+          !active ||
+          currentRequest !== requestId.current
+        ) {
+          return;
+        }
+
+        setSnapshot({
+          scope,
+          cart: result,
+          error: null
+        });
+      })
+      .catch((error: unknown) => {
+        if (
+          !active ||
+          currentRequest !== requestId.current
+        ) {
+          return;
+        }
+
+        setSnapshot({
+          scope,
+          cart: null,
+          error:
+            error instanceof Error
+              ? error.message
+              : "Falha ao consultar o carrinho."
+        });
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [scope]);
 
   // Atualiza o estado com a resposta já devolvida
   // por POST, PATCH ou DELETE.

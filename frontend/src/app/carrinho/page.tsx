@@ -8,6 +8,7 @@
 //Calcula os subtotais e o total com os preços do catálogo.
 //Impede o aumento de quantidade quando o estoque consultado não permite.
 
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -19,188 +20,164 @@ import styles from "./page.module.css";
 import ProductThumbnail from "@/components/ProductThumbnail/ProductThumbnail";
 import { formatarPreco } from "@/utils/formatarPreco";
 
+import { useAuth } from "@/contexts/AuthContext";
+import { useCart } from "@/contexts/CartContext";
+
 import {
   apiRequest,
-  fetchBatch,
-  type CartResponse,
-  type CatalogProduct,
-  type StockLevel
+  type CartResponse
 } from "@/services/api";
 
-type CartDetails = {
-  products: Record<string, CatalogProduct>;
-  inventory: Record<string, number>;
-};
+import {
+  loadCartDetails,
+  calculateCartTotal,
+  hasCartStockProblem,
+  type CartDetails
+} from "@/services/cartDetails";
 
-// Recupera os detalhes dos itens armazenados no Redis.
-async function getCartDetails(
-  cart: CartResponse
-): Promise<CartDetails> {
-  const ids = cart.items.map((item) => item.productId);
-
-  if (ids.length === 0) {
-    return {
-      products: {},
-      inventory: {}
-    };
-  }
-
-  // MongoDB: nomes, preços e imagens.
-  // PostgreSQL: quantidades disponíveis.
-  const [products, stocks] = await Promise.all([
-    fetchBatch<CatalogProduct>("/api/products/batch", ids),
-    fetchBatch<StockLevel>("/api/inventory/batch", ids)
-  ]);
-
-  return {
-    products: Object.fromEntries(
-      products.map((product) => [product._id, product])
-    ),
-    inventory: Object.fromEntries(
-      stocks.map((stock) => [
-        stock.productId,
-        stock.quantityAvailable
-      ])
-    )
-  };
-}
-
-function getErrorMessage(error: unknown): string {
-  return error instanceof Error
-    ? error.message
-    : "Ocorreu um erro inesperado.";
+interface LoadedDetails {
+  signature: string;
+  data: CartDetails;
 }
 
 export default function Carrinho() {
-  const [cart, setCart] = useState<CartResponse | null>(null);
+  const {
+    cart,
+    loading: cartLoading,
+    error: cartError,
+    refreshCart,
+    applyCart
+  } = useCart();
 
-  const [products, setProducts] = useState<
-    Record<string, CatalogProduct>
-  >({});
+  const {
+    user,
+    loading: authLoading,
+    authError
+  } = useAuth();
 
-  const [inventory, setInventory] = useState<
-    Record<string, number>
-  >({});
+  const [details, setDetails] =
+    useState<LoadedDetails | null>(null);
 
-  const [loading, setLoading] = useState(true);
+  const [detailsError, setDetailsError] =
+    useState<{
+      signature: string;
+      message: string;
+    } | null>(null);
 
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyId, setBusyId] =
+    useState<string | null>(null);
 
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] =
+    useState<string | null>(null);
 
-  // ==========================================
-  // 1. CARREGAR O CARRINHO AO ABRIR A PÁGINA
-  // ==========================================
+  // Diferencia dados de visitantes e usuários autenticados.
+  const ownerKey = user ? `user:${user.id}` : "guest";
 
+  const signature = [
+    ownerKey,
+    ...(cart?.items.map(
+      (item) => `${item.productId}:${item.quantity}`
+    ) ?? [])
+  ].join("|");
+
+  // Atualiza as informações de produtos e estoque
+  // quando o carrinho compartilhado muda.
   useEffect(() => {
-    let active = true;
-
-    async function loadCart() {
-      try {
-        const currentCart = await apiRequest<CartResponse>(
-          "/api/cart"
-        );
-
-        const details = await getCartDetails(currentCart);
-
-        if (!active) {
-          return;
-        }
-
-        setCart(currentCart);
-        setProducts(details.products);
-        setInventory(details.inventory);
-      } catch (err) {
-        if (active) {
-          setError(getErrorMessage(err));
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
+    if (!cart || cart.items.length === 0) {
+      return;
     }
 
-    void loadCart();
+    let active = true;
+    const currentSignature = signature;
+
+    void loadCartDetails(cart)
+      .then((data) => {
+        if (!active) return;
+
+        setDetails({
+          signature: currentSignature,
+          data
+        });
+
+        setDetailsError(null);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+
+        setDetailsError({
+          signature: currentSignature,
+          message:
+            err instanceof Error
+              ? err.message
+              : "Falha ao consultar produtos e estoque."
+        });
+      });
 
     return () => {
       active = false;
     };
-  }, []);
+  }, [cart, signature]);
 
-  // ==========================================
-  // 2. ATUALIZAR A QUANTIDADE NO REDIS
-  // ==========================================
-
+  // Altera quantidade no Redis.
   async function updateQuantity(
     productId: string,
     quantity: number
   ) {
-    if (busyId !== null) {
-      return;
-    }
+    if (busyId !== null) return;
 
     setBusyId(productId);
     setError(null);
 
     try {
-      const updatedCart = await apiRequest<CartResponse>(
-        `/api/cart/items/${encodeURIComponent(productId)}`,
-        {
-          method: "PATCH",
-          body: JSON.stringify({ quantity })
-        }
-      );
+      const updatedCart =
+        await apiRequest<CartResponse>(
+          `/api/cart/items/${encodeURIComponent(productId)}`,
+          {
+            method: "PATCH",
+            body: JSON.stringify({ quantity })
+          }
+        );
 
-      const details = await getCartDetails(updatedCart);
-
-      setCart(updatedCart);
-      setProducts(details.products);
-      setInventory(details.inventory);
+      // Atualiza página e cabeçalho simultaneamente.
+      applyCart(updatedCart);
     } catch (err) {
-      setError(getErrorMessage(err));
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível alterar a quantidade."
+      );
     } finally {
       setBusyId(null);
     }
   }
 
-  // ==========================================
-  // 3. REMOVER UM PRODUTO DO REDIS
-  // ==========================================
-
+  // Remove produto no Redis.
   async function removeItem(productId: string) {
-    if (busyId !== null) {
-      return;
-    }
+    if (busyId !== null) return;
 
     setBusyId(productId);
     setError(null);
 
     try {
-      const updatedCart = await apiRequest<CartResponse>(
-        `/api/cart/items/${encodeURIComponent(productId)}`,
-        {
-          method: "DELETE"
-        }
-      );
+      const updatedCart =
+        await apiRequest<CartResponse>(
+          `/api/cart/items/${encodeURIComponent(productId)}`,
+          { method: "DELETE" }
+        );
 
-      const details = await getCartDetails(updatedCart);
-
-      setCart(updatedCart);
-      setProducts(details.products);
-      setInventory(details.inventory);
+      applyCart(updatedCart);
     } catch (err) {
-      setError(getErrorMessage(err));
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível remover o produto."
+      );
     } finally {
       setBusyId(null);
     }
   }
 
-  // ==========================================
-  // 4. ESTADOS DE CARREGAMENTO E ERRO
-  // ==========================================
-
-  if (loading) {
+  if (cartLoading) {
     return (
       <div>
         <h2 className={styles.titulo}>Meu carrinho</h2>
@@ -209,19 +186,21 @@ export default function Carrinho() {
     );
   }
 
-  if (cart === null) {
+  if (!cart) {
     return (
       <div>
         <h2 className={styles.titulo}>Meu carrinho</h2>
 
         <p className={styles.erro} role="alert">
-          {error ?? "Não foi possível carregar o carrinho."}
+          {cartError ?? "Não foi possível carregar o carrinho."}
         </p>
 
         <button
           type="button"
           className="botao"
-          onClick={() => window.location.reload()}
+          onClick={() => {
+            void refreshCart().catch(() => {});
+          }}
         >
           Tentar novamente
         </button>
@@ -242,36 +221,57 @@ export default function Carrinho() {
     );
   }
 
-  // ==========================================
-  // 5. CALCULAR O TOTAL
-  // ==========================================
-
-  const total = cart.items.reduce((sum, item) => {
-    const product = products[item.productId];
-
-    if (!product) {
-      return sum;
-    }
-
-    return sum + product.price * item.quantity;
-  }, 0);
-
-  // Verifica se há produtos ausentes ou sem estoque.
-  // A verificação definitiva ocorre no checkout.
-  const hasStockProblem = cart.items.some((item) => {
-    const product = products[item.productId];
-    const available = inventory[item.productId];
-
+  if (
+    detailsError &&
+    detailsError.signature === signature
+  ) {
     return (
-      !product ||
-      available === undefined ||
-      item.quantity > available
-    );
-  });
+      <div>
+        <h2 className={styles.titulo}>Meu carrinho</h2>
 
-  // ==========================================
-  // 6. EXIBIR O CARRINHO
-  // ==========================================
+        <p className={styles.erro} role="alert">
+          {detailsError.message}
+        </p>
+
+        <button
+          type="button"
+          className="botao"
+          onClick={() => {
+            void refreshCart().catch(() => {});
+          }}
+        >
+          Tentar novamente
+        </button>
+      </div>
+    );
+  }
+
+  if (!details || details.signature !== signature) {
+    return (
+      <div>
+        <h2 className={styles.titulo}>Meu carrinho</h2>
+        <p>Carregando produtos e estoque...</p>
+      </div>
+    );
+  }
+
+  const { products, inventory } = details.data;
+
+  const total = calculateCartTotal(
+    cart,
+    details.data
+  );
+
+  const hasStockProblem = hasCartStockProblem(
+    cart,
+    details.data
+  );
+
+  const canCheckout =
+    !authLoading &&
+    !authError &&
+    !hasStockProblem &&
+    busyId === null;
 
   return (
     <div>
@@ -287,7 +287,6 @@ export default function Carrinho() {
         <div className={styles.lista}>
           {cart.items.map((item) => {
             const product = products[item.productId];
-
             const available = inventory[item.productId];
 
             const subtotal = product
@@ -320,15 +319,20 @@ export default function Carrinho() {
                     />
                   ) : (
                     <ProductThumbnail
-                      title={product?.title ?? item.productId}
-                      categoryId={product?.category.slug ?? ""}
+                      title={
+                        product?.title ?? item.productId
+                      }
+                      categoryId={
+                        product?.category.slug ?? ""
+                      }
                     />
                   )}
                 </div>
 
                 <div className={styles.nome}>
                   <p>
-                    {product?.title ?? "Produto indisponível"}
+                    {product?.title ??
+                      "Produto indisponível"}
                   </p>
 
                   <p className={styles.precoUnitario}>
@@ -355,15 +359,15 @@ export default function Carrinho() {
                     type="button"
                     className={styles.botaoQuantidade}
                     disabled={busyId !== null}
-                    onClick={() =>
+                    aria-label={`Diminuir ${
+                      product?.title ?? item.productId
+                    }`}
+                    onClick={() => {
                       void updateQuantity(
                         item.productId,
                         item.quantity - 1
-                      )
-                    }
-                    aria-label={`Diminuir quantidade de ${
-                      product?.title ?? item.productId
-                    }`}
+                      );
+                    }}
                   >
                     −
                   </button>
@@ -376,31 +380,33 @@ export default function Carrinho() {
                     disabled={
                       busyId !== null || !canIncrease
                     }
-                    onClick={() =>
+                    aria-label={`Aumentar ${
+                      product?.title ?? item.productId
+                    }`}
+                    onClick={() => {
                       void updateQuantity(
                         item.productId,
                         item.quantity + 1
-                      )
-                    }
-                    aria-label={`Aumentar quantidade de ${
-                      product?.title ?? item.productId
-                    }`}
+                      );
+                    }}
                   >
                     +
                   </button>
                 </div>
 
                 <p className={styles.subtotal}>
-                  {product ? formatarPreco(subtotal) : "—"}
+                  {product
+                    ? formatarPreco(subtotal)
+                    : "—"}
                 </p>
 
                 <button
                   type="button"
                   className={styles.remover}
                   disabled={busyId !== null}
-                  onClick={() =>
-                    void removeItem(item.productId)
-                  }
+                  onClick={() => {
+                    void removeItem(item.productId);
+                  }}
                 >
                   Remover
                 </button>
@@ -421,18 +427,36 @@ export default function Carrinho() {
             </p>
           )}
 
-          <button
-            type="button"
-            className={`botao ${styles.finalizar}`}
-            disabled
-            title="Checkout visual em integração"
-          >
-            Finalizar compra
-          </button>
+          {canCheckout ? (
+            <Link
+              href={
+                user
+                  ? "/checkout"
+                  : "/entrar?next=/checkout"
+              }
+              className={`botao ${styles.finalizar}`}
+            >
+              Finalizar compra
+            </Link>
+          ) : (
+            <button
+              type="button"
+              className={`botao ${styles.finalizar}`}
+              disabled
+            >
+              {authLoading
+                ? "Verificando sessão..."
+                : hasStockProblem
+                  ? "Revise o estoque"
+                  : "Finalizar compra"}
+            </button>
+          )}
 
-          <p className={styles.observacao}>
-            O checkout pelo site será integrado na próxima etapa.
-          </p>
+          {authError && (
+            <p className={styles.avisoEstoque}>
+              Não foi possível verificar sua sessão.
+            </p>
+          )}
         </div>
       </div>
     </div>
