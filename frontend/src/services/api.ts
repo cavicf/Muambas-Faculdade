@@ -60,6 +60,38 @@ export interface StockLevel {
   updatedAt: string;
 }
 
+// PostgreSQL: item de um pedido.
+export interface OrderItem {
+  id: number;
+  productId: string;
+  productTitle: string;
+  unitPrice: number;
+  quantity: number;
+  subtotal: number;
+}
+
+// PostgreSQL: pagamento simulado de um pedido.
+export interface Payment {
+  id: number;
+  method: "Pix" | "Cartão" | "Boleto";
+  amount: number;
+  status: string;
+  createdAt: string;
+}
+
+// PostgreSQL: pedido com seus itens e pagamentos.
+export interface Order {
+  id: number;
+  status: string;
+  totalAmount: number;
+  addressId: number;
+  shippingAddressSnapshot: string;
+  createdAt: string;
+  updatedAt: string;
+  items: OrderItem[];
+  payments: Payment[];
+}
+
 // Realiza requisições ao backend.
 // Os cookies identificam visitantes e usuários logados.
 export async function apiRequest<T>(

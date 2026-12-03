@@ -421,18 +421,19 @@ export default function Carrinho() {
             </p>
           )}
 
-          <button
-            type="button"
-            className={`botao ${styles.finalizar}`}
-            disabled
-            title="Checkout visual em integração"
-          >
-            Finalizar compra
-          </button>
-
-          <p className={styles.observacao}>
-            O checkout pelo site será integrado na próxima etapa.
-          </p>
+          {hasStockProblem ? (
+            <button
+              type="button"
+              className={`botao ${styles.finalizar}`}
+              disabled
+            >
+              Finalizar compra
+            </button>
+          ) : (
+            <Link href="/checkout" className={`botao ${styles.finalizar}`}>
+              Finalizar compra
+            </Link>
+          )}
         </div>
       </div>
     </div>
