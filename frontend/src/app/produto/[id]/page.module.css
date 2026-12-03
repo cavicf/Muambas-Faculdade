@@ -35,11 +35,11 @@
   color: var(--vermelho);
 }
 
-.compra {
-  display: flex;
-  gap: 12px;
-}
 
-.quantidade {
-  width: 80px;
+.imagem {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 6px;
 }

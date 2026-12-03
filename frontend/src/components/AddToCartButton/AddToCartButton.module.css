@@ -1,0 +1,28 @@
+.areaCompra {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.compra {
+  display: flex;
+  gap: 12px;
+}
+
+.quantidade {
+  width: 80px;
+}
+
+.botaoLargo {
+  flex: 1;
+}
+
+.mensagem {
+  font-size: 12px;
+  color: var(--texto-claro);
+}
+
+.erro {
+  font-size: 12px;
+  color: var(--vermelho);
+}

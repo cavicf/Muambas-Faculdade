@@ -139,3 +139,16 @@ export async function fetchBatch<T>(
 
   return results;
 }
+
+// MongoDB: categorias do catálogo.
+export interface CategorySummary {
+  _id: string;
+  name: string;
+  productCount: number;
+}
+
+// MongoDB: opções de filtragem dos produtos.
+export interface FilterOptions {
+  brands: string[];
+  maxPrice: number;
+}
