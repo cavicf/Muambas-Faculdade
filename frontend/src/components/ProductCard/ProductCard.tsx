@@ -27,7 +27,7 @@ export default function ProductCard({ produto }: ProductCardProps) {
       <p className={estaEsgotado ? styles.esgotado : styles.disponibilidade}>
         {produto.availabilityStatus}
       </p>
-
+    {/*
       // TODO (INTEGRACAO REDIS):
       // Conectar o botão "Adicionar" ao endpoint
       // POST /api/cart/items.
@@ -39,7 +39,7 @@ export default function ProductCard({ produto }: ProductCardProps) {
       //
       // Para adicionar eventos de clique, utilizar um
       // Client Component com "use client".
-
+    */}
       <button className="botao" disabled={estaEsgotado}>
         Adicionar
       </button>
