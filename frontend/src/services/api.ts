@@ -60,6 +60,19 @@ export interface StockLevel {
   updatedAt: string;
 }
 
+// PostgreSQL: endereço de entrega do usuário.
+export interface Address {
+  id: number;
+  recipientName: string;
+  street: string;
+  streetNumber: string;
+  complement: string | null;
+  neighborhood: string | null;
+  city: string;
+  state: string;
+  postalCode: string;
+}
+
 // PostgreSQL: item de um pedido.
 export interface OrderItem {
   id: number;
