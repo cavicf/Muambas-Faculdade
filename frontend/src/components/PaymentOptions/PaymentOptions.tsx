@@ -1,28 +1,47 @@
+
 "use client";
 
 import styles from "./PaymentOptions.module.css";
 
-const formasDePagamento = ["Pix", "Cartão", "Boleto"];
+import type {
+  PaymentMethod
+} from "@/services/checkout";
 
-type PaymentOptionsProps = {
-  formaSelecionada: string;
-  onSelecionar: (forma: string) => void;
-};
+interface PaymentOptionsProps {
+  value: PaymentMethod;
+  onChange: (method: PaymentMethod) => void;
+  disabled?: boolean;
+}
+
+const formasDePagamento: PaymentMethod[] = [
+  "Pix",
+  "Cartão",
+  "Boleto"
+];
 
 export default function PaymentOptions({
-  formaSelecionada,
-  onSelecionar
+  value,
+  onChange,
+  disabled = false
 }: PaymentOptionsProps) {
   return (
-    <div className={styles.opcoes}>
+    <div
+      className={styles.opcoes}
+      role="group"
+      aria-label="Forma de pagamento"
+    >
       {formasDePagamento.map((forma) => (
         <button
           key={forma}
           type="button"
+          disabled={disabled}
+          aria-pressed={value === forma}
           className={
-            forma === formaSelecionada ? styles.opcaoSelecionada : styles.opcao
+            value === forma
+              ? styles.opcaoSelecionada
+              : styles.opcao
           }
-          onClick={() => onSelecionar(forma)}
+          onClick={() => onChange(forma)}
         >
           {forma}
         </button>

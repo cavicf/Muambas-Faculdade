@@ -1,6 +1,7 @@
+
 .conteudo {
   display: grid;
-  grid-template-columns: 1fr 260px;
+  grid-template-columns: minmax(0, 1fr) 260px;
   gap: 20px;
   align-items: start;
 }
@@ -9,6 +10,7 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
+  min-width: 0;
 }
 
 .rotulo {
@@ -18,41 +20,12 @@
   font-size: 14px;
 }
 
-.opcaoEndereco {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-.linkNovoEndereco {
-  align-self: flex-start;
-  border: none;
-  background: none;
-  color: var(--azul);
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.camposEndereco {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.camposEndereco .erro,
-.camposEndereco button {
-  grid-column: 1 / -1;
-}
-
-.erro {
-  color: var(--vermelho);
-}
-
 .resumo {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   font-size: 14px;
+  min-width: 0;
 }
 
 .linha {
@@ -61,8 +34,78 @@
   gap: 12px;
 }
 
+.linha span {
+  overflow-wrap: anywhere;
+}
+
 .total {
-  padding-top: 10px;
+  margin-top: 8px;
+  padding-top: 12px;
   border-top: 1px solid var(--borda);
   font-weight: 700;
+}
+
+.erro {
+  padding: 12px;
+  border: 1px solid #f2c6c1;
+  border-radius: 6px;
+  background: #fff0ef;
+  color: var(--vermelho);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.sucesso {
+  padding: 12px;
+  border: 1px solid #b8dfc1;
+  border-radius: 6px;
+  background: #edf8ef;
+  color: #206837;
+  line-height: 1.5;
+}
+
+.aviso {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--texto-claro);
+}
+
+.listaProblemas {
+  margin-top: 8px;
+  padding-left: 20px;
+}
+
+.acoes {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+
+.resultado {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+.detalhesPedido {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--borda);
+}
+
+@media (max-width: 700px) {
+  .conteudo {
+    grid-template-columns: 1fr;
+  }
+}
+
+.linha span:last-child {
+  white-space: nowrap;
+  flex-shrink: 0;
 }

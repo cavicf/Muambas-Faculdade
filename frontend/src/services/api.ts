@@ -1,31 +1,29 @@
 
 const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
+  process.env.NEXT_PUBLIC_API_URL ??
+  "http://localhost:3001";
 
-// Permite identificar erros HTTP, como 401 e 409.
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
-    message: string
+    message: string,
+    public readonly details?: unknown
   ) {
     super(message);
     this.name = "ApiError";
   }
 }
 
-// Redis: item do carrinho.
 export interface CartItem {
   productId: string;
   quantity: number;
 }
 
-// Redis: resposta completa do carrinho.
 export interface CartResponse {
   items: CartItem[];
   totalItems: number;
 }
 
-// MongoDB: informações do catálogo.
 export interface CatalogProduct {
   _id: string;
   title: string;
@@ -40,131 +38,117 @@ export interface CatalogProduct {
   };
 }
 
-// MongoDB: categoria com a quantidade de produtos
-export interface CategorySummary {
-    _id: string;
-    name: string;
-    productCount: number;
-  }
-
-  // MongoDB: opções dos filtros do catálogo
-  export interface FilterOptions {
-    brands: string[];
-    maxPrice: number;
-  }
-
-// PostgreSQL: estoque oficial.
 export interface StockLevel {
   productId: string;
   quantityAvailable: number;
   updatedAt: string;
 }
 
-// PostgreSQL: endereço de entrega do usuário.
-export interface Address {
-  id: number;
-  recipientName: string;
-  street: string;
-  streetNumber: string;
-  complement: string | null;
-  neighborhood: string | null;
-  city: string;
-  state: string;
-  postalCode: string;
-}
-
-// PostgreSQL: item de um pedido.
-export interface OrderItem {
-  id: number;
-  productId: string;
-  productTitle: string;
-  unitPrice: number;
-  quantity: number;
-  subtotal: number;
-}
-
-// PostgreSQL: pagamento simulado de um pedido.
-export interface Payment {
-  id: number;
-  method: "Pix" | "Cartão" | "Boleto";
-  amount: number;
-  status: string;
-  createdAt: string;
-}
-
-// PostgreSQL: pedido com seus itens e pagamentos.
-export interface Order {
-  id: number;
-  status: string;
-  totalAmount: number;
-  addressId: number;
-  shippingAddressSnapshot: string;
-  createdAt: string;
-  updatedAt: string;
-  items: OrderItem[];
-  payments: Payment[];
-}
-
-// Realiza requisições ao backend.
-// Os cookies identificam visitantes e usuários logados.
 export async function apiRequest<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
   const headers = new Headers(options.headers);
 
-  if (options.body && !headers.has("Content-Type")) {
-    headers.set("Content-Type", "application/json");
+  if (
+    options.body &&
+    !headers.has("Content-Type")
+  ) {
+    headers.set(
+      "Content-Type",
+      "application/json"
+    );
   }
 
-  const response = await fetch(`${API_URL}${path}`, {
-    ...options,
-    headers,
-    credentials: "include",
-    cache: "no-store"
-  });
+  const response = await fetch(
+    `${API_URL}${path}`,
+    {
+      ...options,
+      headers,
+      credentials: "include",
+      cache: "no-store"
+    }
+  );
 
   let data: unknown = null;
 
   try {
     data = await response.json();
   } catch {
-    // Algumas respostas não possuem JSON.
+    // Resposta sem corpo JSON, como HTTP 204.
   }
 
+  
   if (!response.ok) {
-    const message =
+    let message = `Erro HTTP ${response.status}`;
+    let details: unknown = undefined;
+
+    if (
       data !== null &&
       typeof data === "object" &&
-      "error" in data &&
-      typeof data.error === "string"
-        ? data.error
-        : `Erro HTTP ${response.status}`;
+      !Array.isArray(data)
+    ) {
+      const errorData = data as Record<string, unknown>;
 
-    throw new ApiError(response.status, message);
+      if (typeof errorData.error === "string") {
+        message = errorData.error;
+      }
+
+      details = errorData.details;
+    }
+
+    throw new ApiError(
+      response.status,
+      message,
+      details
+    );
   }
+
 
   return data as T;
 }
 
-// Consulta vários produtos ou estoques.
-// Divide os IDs em grupos de até 100.
 export async function fetchBatch<T>(
   path: string,
   ids: string[]
 ): Promise<T[]> {
   const results: T[] = [];
 
-  for (let i = 0; i < ids.length; i += 100) {
-    const batchIds = ids.slice(i, i + 100);
+  for (
+    let index = 0;
+    index < ids.length;
+    index += 100
+  ) {
+    const batchIds = ids.slice(
+      index,
+      index + 100
+    );
 
-    const batch = await apiRequest<T[]>(path, {
-      method: "POST",
-      body: JSON.stringify({ ids: batchIds })
-    });
+    const batch = await apiRequest<T[]>(
+      path,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          ids: batchIds
+        })
+      }
+    );
 
     results.push(...batch);
   }
 
   return results;
+}
+
+// MongoDB: categorias do catálogo.
+export interface CategorySummary {
+  _id: string;
+  name: string;
+  productCount: number;
+}
+
+// MongoDB: opções de filtragem dos produtos.
+export interface FilterOptions {
+  brands: string[];
+  maxPrice: number;
 }
