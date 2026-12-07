@@ -6,8 +6,32 @@ export class CatalogService {
 
   // Listar, pesquisar e filtrar produtos
   async getProducts(filters: ProductFilters = {}) {
-    const { minPrice, maxPrice, priceOrder } = filters;
+    this.validatePriceRange(filters);
+    const { priceOrder } = filters;
 
+    if (
+      priceOrder !== undefined &&
+      priceOrder !== "asc" &&
+      priceOrder !== "desc"
+    ) {
+      throw new Error("Ordenação inválida.");
+    }
+
+    return this.repository.findProducts(filters);
+  }
+
+  async getSuggestions(filters: ProductFilters) {
+    this.validatePriceRange(filters);
+    const search = filters.search?.trim() ?? "";
+
+    if (search.length < 3) {
+      return [];
+    }
+
+    return this.repository.findSuggestions(search, filters);
+  }
+
+  private validatePriceRange({ minPrice, maxPrice }: ProductFilters) {
     if (
       minPrice !== undefined &&
       (!Number.isFinite(minPrice) || minPrice < 0)
@@ -29,16 +53,6 @@ export class CatalogService {
     ) {
       throw new Error("O preço mínimo não pode superar o máximo.");
     }
-
-    if (
-      priceOrder !== undefined &&
-      priceOrder !== "asc" &&
-      priceOrder !== "desc"
-    ) {
-      throw new Error("Ordenação inválida.");
-    }
-
-    return this.repository.findProducts(filters);
   }
 
   // Buscar um produto específico

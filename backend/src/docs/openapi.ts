@@ -433,6 +433,39 @@ export const openApiSpec = {
         }
       }
     },
+    "/api/products/suggestions": {
+      get: {
+        tags: ["Catálogo"],
+        summary: "Sugerir até cinco títulos de produtos",
+        parameters: [
+          {
+            name: "search",
+            in: "query",
+            description: "Trecho do título. Com menos de três caracteres, retorna uma lista vazia.",
+            schema: { type: "string" },
+            example: "smart"
+          },
+          { name: "category", in: "query", schema: { type: "string" } },
+          { name: "brand", in: "query", schema: { type: "string" } },
+          { name: "minPrice", in: "query", schema: { type: "number" } },
+          { name: "maxPrice", in: "query", schema: { type: "number" } }
+        ],
+        responses: {
+          200: ok("Sugestões", {
+            type: "array",
+            maxItems: 5,
+            items: {
+              type: "object",
+              properties: {
+                _id: { type: "string" },
+                title: { type: "string" }
+              }
+            }
+          }),
+          400: errorResponse("Parâmetro inválido")
+        }
+      }
+    },
     "/api/products/{id}": {
       get: {
         tags: ["Catálogo"],

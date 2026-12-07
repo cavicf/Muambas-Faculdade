@@ -2,6 +2,13 @@ import type { Db, Collection, Filter, Sort } from "mongodb";
 
 import type { Product, ProductFilters, CategorySummary } from "./product.types";
 
+function escapeRegex(search: string): string {
+  return search.replace(
+    /[.*+?^${}()|[\]\\]/g,
+    "\\$&"
+  );
+}
+
 export class ProductRepository {
   private collection: Collection<Product>;
 
@@ -9,8 +16,7 @@ export class ProductRepository {
     this.collection = db.collection<Product>("products");
   }
 
-  // Listar, pesquisar e filtrar produtos
-  async findProducts(filters: ProductFilters = {}): Promise<Product[]> {
+  private buildFilterQuery(filters: ProductFilters): Filter<Product> {
     const query: Filter<Product> = {};
 
     // Filtro por categoria
@@ -41,6 +47,13 @@ export class ProductRepository {
       query.price = priceFilter;
     }
 
+    return query;
+  }
+
+  // Listar, pesquisar e filtrar produtos
+  async findProducts(filters: ProductFilters = {}): Promise<Product[]> {
+    const query = this.buildFilterQuery(filters);
+
     // Ordenação
     let sort: Sort = { _id: 1 };
 
@@ -52,49 +65,59 @@ export class ProductRepository {
 
     const search = filters.search?.trim();
 
-  // Pesquisa textual por termos
-  if (search) {
-    const textQuery: Filter<Product> = {
-      ...query,
-      $text: {
-        $search: search
+    // Pesquisa textual por termos
+    if (search) {
+      const textQuery: Filter<Product> = {
+        ...query,
+        $text: {
+          $search: search
+        }
+      };
+
+      const textSort: Sort = filters.priceOrder
+        ? sort
+        : {
+            score: { $meta: "textScore" },
+            _id: 1
+          };
+
+      const products = await this.collection
+        .find(textQuery)
+        .sort(textSort)
+        .toArray();
+
+      if (products.length > 0) {
+        return products;
       }
-    };
 
-    const textSort: Sort = filters.priceOrder
-      ? sort
-      : {
-          score: { $meta: "textScore" },
-          _id: 1
-        };
+      // Tratamento dos caracteres especiais
+      const pattern = escapeRegex(search);
 
-    const products = await this.collection
-      .find(textQuery)
-      .sort(textSort)
-      .toArray();
-
-    if (products.length > 0) {
-      return products;
+      // Pesquisa por padrões com regex
+      query.$or = [
+        { title: { $regex: pattern, $options: "i" } },
+        { description: { $regex: pattern, $options: "i" } },
+        { brand: { $regex: pattern, $options: "i" } },
+        { productType: { $regex: pattern, $options: "i" } },
+        { tags: { $regex: pattern, $options: "i" } }
+      ];
     }
-
-    // Tratamento dos caracteres especiais
-    const pattern = search.replace(
-      /[.*+?^${}()|[\]\\]/g,
-      "\\$&"
-    );
-
-    // Pesquisa por padrões com regex
-    query.$or = [
-      { title: { $regex: pattern, $options: "i" } },
-      { description: { $regex: pattern, $options: "i" } },
-      { brand: { $regex: pattern, $options: "i" } },
-      { productType: { $regex: pattern, $options: "i" } },
-      { tags: { $regex: pattern, $options: "i" } }
-    ];
-  }
 
     // Consultar e retornar produtos
     return this.collection.find(query).sort(sort).toArray();
+  }
+
+  // Buscar até cinco títulos que contenham o trecho digitado
+  async findSuggestions(search: string, filters: ProductFilters) {
+    const query = this.buildFilterQuery(filters);
+    query.title = { $regex: escapeRegex(search), $options: "i" };
+
+    return this.collection
+      .find(query)
+      .project<Pick<Product, "_id" | "title">>({ _id: 1, title: 1 })
+      .sort({ title: 1, _id: 1 })
+      .limit(5)
+      .toArray();
   }
 
   // Buscar um produto pelo ID
