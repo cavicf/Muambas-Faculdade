@@ -25,6 +25,10 @@ export interface MockShopResponse {
   data?: {
     products: {
       nodes: MockShopProduct[];
+      pageInfo: {
+        hasNextPage: boolean;
+        endCursor: string | null;
+      };
     };
   };
 
