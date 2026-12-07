@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type Request } from "express";
 import { CatalogService } from "./catalog.service";
 import type { ProductFilters } from "./product.types";
 
@@ -41,6 +41,28 @@ function validateOptionalNumber(
   return number;
 }
 
+function readProductFilters(query: Request["query"]): ProductFilters {
+  const filters: ProductFilters = {
+    category: validateOptionalString(query.category, "category"),
+    brand: validateOptionalString(query.brand, "brand"),
+    search: validateOptionalString(query.search, "search"),
+    minPrice: validateOptionalNumber(query.minPrice, "minPrice"),
+    maxPrice: validateOptionalNumber(query.maxPrice, "maxPrice")
+  };
+
+  if (
+    (filters.minPrice !== undefined && filters.minPrice < 0) ||
+    (filters.maxPrice !== undefined && filters.maxPrice < 0) ||
+    (filters.minPrice !== undefined &&
+      filters.maxPrice !== undefined &&
+      filters.minPrice > filters.maxPrice)
+  ) {
+    throw new InvalidRequestError("Faixa de preço inválida.");
+  }
+
+  return filters;
+}
+
 export function createCatalogRoutes(service: CatalogService) {
   const router = Router();
 
@@ -60,25 +82,7 @@ export function createCatalogRoutes(service: CatalogService) {
         throw new InvalidRequestError("Ordenação inválida.");
       }
 
-      const filters: ProductFilters = {
-        category: validateOptionalString(req.query.category, "category"),
-        brand: validateOptionalString(req.query.brand, "brand"),
-        search: validateOptionalString(req.query.search, "search"),
-        minPrice: validateOptionalNumber(req.query.minPrice, "minPrice"),
-        maxPrice: validateOptionalNumber(req.query.maxPrice, "maxPrice"),
-        priceOrder
-      };
-
-      if (
-        (filters.minPrice !== undefined && filters.minPrice < 0) ||
-        (filters.maxPrice !== undefined && filters.maxPrice < 0) ||
-        (filters.minPrice !== undefined &&
-          filters.maxPrice !== undefined &&
-          filters.minPrice > filters.maxPrice)
-      ) {
-        throw new InvalidRequestError("Faixa de preço inválida.");
-      }
-
+      const filters: ProductFilters = { ...readProductFilters(req.query), priceOrder };
       const products = await service.getProducts(filters);
 
       res.json(products);
@@ -137,6 +141,27 @@ export function createCatalogRoutes(service: CatalogService) {
 
       res.status(500).json({
         error: "Erro ao consultar opções de filtros."
+      });
+    }
+  });
+
+  // Sugerir títulos para o campo de pesquisa
+  router.get("/products/suggestions", async (req, res) => {
+    try {
+      const suggestions = await service.getSuggestions(
+        readProductFilters(req.query)
+      );
+      res.json(suggestions);
+    } catch (error) {
+      if (error instanceof InvalidRequestError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+
+      console.error(error);
+
+      res.status(500).json({
+        error: "Erro ao consultar sugestões."
       });
     }
   });

@@ -124,3 +124,32 @@
 .alcaAcima {
   z-index: 1;
 }
+
+.busca {
+  position: relative;
+}
+
+.sugestoes {
+  position: absolute;
+  z-index: 2;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin: 4px 0 0;
+  padding: 4px;
+  list-style: none;
+  background: white;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+}
+
+.sugestoes li {
+  padding: 8px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.sugestoes li:hover,
+.sugestoes li[aria-selected="true"] {
+  background: var(--azul-claro);
+}
