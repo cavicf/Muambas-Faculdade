@@ -14,7 +14,7 @@ import {
 
 import { apiRequest, ApiError } from "@/services/api";
 
-// Usuário público retornado pelo PostgreSQL.
+//Usuário público retornado pelo PostgreSQL.
 export interface AuthUser {
   id: number;
   name: string;
@@ -68,7 +68,7 @@ export function AuthProvider({
     null
   );
 
-  // Verifica o cookie de sessão existente.
+  //Verifica o cookie de sessão existente.
   const refreshAuth = useCallback(async () => {
     try {
       const currentUser = await apiRequest<AuthUser>(
@@ -80,7 +80,7 @@ export function AuthProvider({
 
       return currentUser;
     } catch (error) {
-      // 401: visitante sem login.
+      //401: visitante sem login.
       if (
         error instanceof ApiError &&
         error.status === 401
@@ -102,7 +102,7 @@ export function AuthProvider({
     }
   }, []);
 
-  // Verifica a sessão quando a aplicação é aberta.
+  //Verifica a sessão quando a aplicação é aberta.
   useEffect(() => {
     let active = true;
 
@@ -142,7 +142,7 @@ export function AuthProvider({
     };
   }, []);
 
-  // Login real: PostgreSQL + sessão Redis.
+  //Login real: PostgreSQL + sessão Redis.
   const login = useCallback(
     async (email: string, password: string) => {
       const result = await apiRequest<LoginResponse>(
@@ -161,8 +161,8 @@ export function AuthProvider({
     []
   );
 
-  // Cadastro real no PostgreSQL.
-  // Não realiza login automaticamente.
+  //Cadastro real no PostgreSQL.
+  //Não realiza login automaticamente.
   const register = useCallback(
     async (data: RegisterInput) => {
       return apiRequest<AuthUser>("/api/auth/register", {
@@ -173,7 +173,7 @@ export function AuthProvider({
     []
   );
 
-  // Encerra a sessão Redis e limpa o usuário.
+  //Encerra a sessão Redis e limpa o usuário.
   const logout = useCallback(async () => {
     await apiRequest<void>("/api/auth/logout", {
       method: "POST"
@@ -200,8 +200,7 @@ export function AuthProvider({
   );
 }
 
-// Permite acessar o estado de autenticação
-// de qualquer componente dentro do AuthProvider.
+//Permite acessar o estado de autenticação de qualquer componente dentro do AuthProvider.
 export function useAuth() {
   const context = useContext(AuthContext);
 

@@ -30,3 +30,11 @@ export interface CategorySummary {
   name: string;
   productCount: number;
 }
+
+export interface PaginatedProducts {
+  items: Product[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}

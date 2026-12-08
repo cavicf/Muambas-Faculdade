@@ -6,35 +6,27 @@ import {
   useRef,
   useState
 } from "react";
-
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-
 import styles from "./page.module.css";
-
 import CheckoutAddress from "@/components/CheckoutAddress/CheckoutAddress";
 import PaymentOptions from "@/components/PaymentOptions/PaymentOptions";
-
 import { useAuth } from "@/contexts/AuthContext";
 import { useCart } from "@/contexts/CartContext";
-
 import {
   apiRequest,
   ApiError
 } from "@/services/api";
-
 import {
   loadCartDetails,
   calculateCartTotal,
   hasCartStockProblem,
   type CartDetails
 } from "@/services/cartDetails";
-
 import type {
   Order,
   PaymentMethod
 } from "@/services/checkout";
-
 import { formatarPreco } from "@/utils/formatarPreco";
 
 interface LoadedDetails {
@@ -102,15 +94,15 @@ export default function Checkout() {
     refreshCart
   } = useCart();
 
-  // Endereço escolhido no PostgreSQL.
+  //Endereço escolhido no PostgreSQL.
   const [addressId, setAddressId] =
     useState<number | null>(null);
 
-  // Método aceito pelo backend.
+  //Método aceito pelo backend.
   const [paymentMethod, setPaymentMethod] =
     useState<PaymentMethod>("Pix");
 
-  // Informações do MongoDB e PostgreSQL.
+  //Informações do MongoDB e PostgreSQL.
   const [details, setDetails] =
     useState<LoadedDetails | null>(null);
 
@@ -120,7 +112,7 @@ export default function Checkout() {
       message: string;
     } | null>(null);
 
-  // Controle da confirmação do pedido.
+  //Controle da confirmação do pedido.
   const [submitting, setSubmitting] =
     useState(false);
 
@@ -130,21 +122,21 @@ export default function Checkout() {
   const [stockIssues, setStockIssues] =
     useState<StockIssue[]>([]);
 
-  // Uma falha de rede pode deixar o resultado incerto.
+  //Uma falha de rede pode deixar o resultado incerto.
   const [uncertainResult, setUncertainResult] =
     useState(false);
 
-  // Pedido retornado após HTTP 201.
+  //Pedido retornado após HTTP 201.
   const [createdOrder, setCreatedOrder] =
     useState<Order | null>(null);
 
   const [refreshWarning, setRefreshWarning] =
     useState<string | null>(null);
 
-  // Bloqueio adicional contra cliques duplicados.
+  //Bloqueio adicional contra cliques duplicados.
   const submittingRef = useRef(false);
 
-  // Identifica o carrinho do usuário atual.
+  //Identifica o carrinho do usuário atual.
   const cartKey = [
     user ? `user:${user.id}` : "guest",
     ...(cart?.items.map(
@@ -152,7 +144,7 @@ export default function Checkout() {
     ) ?? [])
   ].join("|");
 
-  // Recupera os preços e estoques atuais.
+  //Recupera os preços e estoques atuais.
   useEffect(() => {
     if (!cart || cart.items.length === 0) {
       return;
@@ -240,8 +232,7 @@ export default function Checkout() {
     setStockIssues([]);
 
     try {
-      // O backend consulta o carrinho diretamente
-      // no Redis e recalcula o preço no MongoDB.
+      //O backend consulta o carrinho diretamente no Redis e recalcula o preço no MongoDB.
       const order = await apiRequest<Order>(
         "/api/orders/checkout",
         {
@@ -253,11 +244,11 @@ export default function Checkout() {
         }
       );
 
-      // HTTP 201: pedido confirmado no PostgreSQL.
+      //HTTP 201: pedido confirmado no PostgreSQL.
       setCreatedOrder(order);
 
-      // O backend já tentou limpar o carrinho.
-      // Atualizamos o cabeçalho com o estado atual.
+      //O backend já tentou limpar o carrinho.
+      //Atualizamos o cabeçalho com o estado atual.
       try {
         await refreshCart();
       } catch {
@@ -267,7 +258,7 @@ export default function Checkout() {
       }
     } catch (err) {
       if (err instanceof ApiError) {
-        // Sessão expirada.
+        //Sessão expirada.
         if (err.status === 401) {
           void refreshAuth().catch(() => {});
 
@@ -278,8 +269,7 @@ export default function Checkout() {
           return;
         }
 
-        // Erros conhecidos do backend:
-        // validação, endereço e estoque.
+        //Erros conhecidos do backend: validação, endereço e estoque.
         if (
           err.status === 400 ||
           err.status === 403 ||
@@ -293,7 +283,7 @@ export default function Checkout() {
               extractStockIssues(err.details)
             );
 
-            // Reconsulta o carrinho e seus estoques.
+            //Reconsulta o carrinho e seus estoques.
             void refreshCart().catch(() => {});
           }
 
@@ -301,9 +291,8 @@ export default function Checkout() {
         }
       }
 
-      // Erros de rede ou falhas internas podem
-      // ocorrer depois de o backend ter criado
-      // o pedido. Não repetir automaticamente.
+      //Erros de rede ou falhas internas podem ocorrer depois de o backend ter criado o pedido.
+      //Não repetir automaticamente.
       setUncertainResult(true);
 
       setError(

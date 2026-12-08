@@ -1,14 +1,14 @@
-// Especificação OpenAPI 3 da API do Muambas UNIFEI.
-//
-// Servida em:
-//   http://localhost:3001/docs       (Swagger UI)
-//   http://localhost:3001/docs.json  (JSON bruto)
-//
-// Autenticação no Swagger: execute POST /api/auth/login. O navegador
-// guarda o cookie HttpOnly "muambas_session" e o envia sozinho nas
-// próximas chamadas (mesma origem), sem precisar colar token.
-//
-// Ao criar ou alterar uma rota, atualize este arquivo.
+
+ //Especificação OpenAPI 3 da API do Muambas UNIFEI.
+
+ //Servida em:
+ // - http://localhost:3001/docs       (Swagger UI)
+ // - http://localhost:3001/docs.json  (JSON bruto)
+
+ //Autenticação no Swagger: execute POST /api/auth/login. O navegador
+ //guarda o cookie HttpOnly "muambas_session" e o envia sozinho nas
+ //próximas chamadas (mesma origem), sem precisar colar token.
+ //Ao criar ou alterar uma rota, atualize este arquivo.
 
 const json = (schema: object) => ({ "application/json": { schema } });
 
@@ -46,7 +46,7 @@ export const openApiSpec = {
       "",
       "### Simular o fluxo de checkout (Seção 5 do relatório)",
       "1. `POST /api/auth/login` com `camily@unifei.edu.br` / `1234567` (o cookie de sessão é salvo pelo navegador).",
-      "2. `GET /api/products` → escolha um `_id`; `GET /api/inventory/{productId}` mostra o estoque.",
+      "2. `GET /api/products?page=1` → escolha um `_id` em `items`; `GET /api/inventory/{productId}` mostra o estoque.",
       "3. `POST /api/cart/items` → item vai para `cart:{userId}` no **Redis**.",
       "4. `GET /api/addresses` → pegue um `id` (ou crie com `POST /api/addresses`).",
       "5. `POST /api/orders/checkout` → transação no **PostgreSQL**: bloqueio e baixa do estoque, pedido, itens, pagamento e evento na outbox; depois o carrinho é removido do Redis.",
@@ -174,11 +174,48 @@ export const openApiSpec = {
           },
           category: {
             type: "object",
-            properties: { slug: { type: "string" }, name: { type: "string" } }
+            properties: {
+              slug: { type: "string" },
+              name: { type: "string" }
+            }
           },
           image: { type: "string" }
         }
       },
+
+      // Resposta paginada de GET /api/products.
+      // O catálogo retorna no máximo 24 produtos por página.
+      PaginatedProducts: {
+        type: "object",
+        required: ["items", "total", "page", "limit", "totalPages"],
+        properties: {
+          items: {
+            type: "array",
+            items: ref("Product")
+          },
+          total: {
+            type: "integer",
+            minimum: 0,
+            example: 2691
+          },
+          page: {
+            type: "integer",
+            minimum: 1,
+            example: 1
+          },
+          limit: {
+            type: "integer",
+            enum: [24],
+            example: 24
+          },
+          totalPages: {
+            type: "integer",
+            minimum: 0,
+            example: 113
+          }
+        }
+      },
+
       Category: {
         type: "object",
         properties: {
@@ -251,7 +288,9 @@ export const openApiSpec = {
         allOf: [
           {
             type: "object",
-            properties: { id: { type: "integer", example: 1 } }
+            properties: {
+              id: { type: "integer", example: 1 }
+            }
           },
           ref("AddressInput")
         ]
@@ -318,7 +357,10 @@ export const openApiSpec = {
           eventType: { type: "string", example: "inventory.changed" },
           payload: {
             type: "object",
-            example: { productId: "apparel-2840", quantityAvailable: 11 }
+            example: {
+              productId: "apparel-2840",
+              quantityAvailable: 11
+            }
           },
           status: {
             type: "string",
@@ -326,18 +368,26 @@ export const openApiSpec = {
           },
           attempts: { type: "integer" },
           createdAt: { type: "string", format: "date-time" },
-          processedAt: { type: "string", format: "date-time", nullable: true }
+          processedAt: {
+            type: "string",
+            format: "date-time",
+            nullable: true
+          }
         }
       }
     }
   },
   paths: {
     // ================= AUTH =================
+
     "/api/auth/register": {
       post: {
         tags: ["Auth"],
         summary: "Cadastrar usuário",
-        requestBody: { required: true, content: json(ref("RegisterInput")) },
+        requestBody: {
+          required: true,
+          content: json(ref("RegisterInput"))
+        },
         responses: {
           201: ok("Usuário criado", ref("User")),
           400: errorResponse("Dados inválidos"),
@@ -345,19 +395,24 @@ export const openApiSpec = {
         }
       }
     },
+
     "/api/auth/login": {
       post: {
         tags: ["Auth"],
         summary: "Login (cria a sessão e mescla o carrinho de visitante)",
         description:
           "Confere a senha (bcrypt) no PostgreSQL, cria `session:{tokenId}` no Redis e envia o cookie HttpOnly `muambas_session`. Se houver carrinho de visitante, ele é mesclado em `cart:{userId}`.",
-        requestBody: { required: true, content: json(ref("LoginInput")) },
+        requestBody: {
+          required: true,
+          content: json(ref("LoginInput"))
+        },
         responses: {
           200: ok("Login realizado", ref("LoginResponse")),
           401: errorResponse("E-mail ou senha inválidos")
         }
       }
     },
+
     "/api/auth/logout": {
       post: {
         tags: ["Auth"],
@@ -369,6 +424,7 @@ export const openApiSpec = {
         }
       }
     },
+
     "/api/auth/me": {
       get: {
         tags: ["Auth"],
@@ -382,11 +438,27 @@ export const openApiSpec = {
     },
 
     // ================= CATÁLOGO =================
+
     "/api/products": {
       get: {
         tags: ["Catálogo"],
-        summary: "Listar, pesquisar e filtrar produtos",
+        summary: "Listar, pesquisar e filtrar produtos com paginação",
+        description:
+          "Retorna até 24 produtos por página. O limite é fixo no backend. A pesquisa, os filtros e a ordenação são aplicados ao catálogo completo antes da paginação.",
         parameters: [
+          {
+            name: "page",
+            in: "query",
+            description:
+              "Número da página solicitada, começando em 1. Cada página retorna no máximo 24 produtos.",
+            schema: {
+              type: "integer",
+              minimum: 1,
+              maximum: 1000000,
+              default: 1
+            },
+            example: 1
+          },
           {
             name: "search",
             in: "query",
@@ -399,40 +471,70 @@ export const openApiSpec = {
             schema: { type: "string" },
             example: "moda"
           },
-          { name: "brand", in: "query", schema: { type: "string" } },
-          { name: "minPrice", in: "query", schema: { type: "number" } },
-          { name: "maxPrice", in: "query", schema: { type: "number" } },
+          {
+            name: "brand",
+            in: "query",
+            schema: { type: "string" }
+          },
+          {
+            name: "minPrice",
+            in: "query",
+            schema: { type: "number" }
+          },
+          {
+            name: "maxPrice",
+            in: "query",
+            schema: { type: "number" }
+          },
           {
             name: "priceOrder",
             in: "query",
-            schema: { type: "string", enum: ["asc", "desc"] }
+            schema: {
+              type: "string",
+              enum: ["asc", "desc"]
+            }
           }
         ],
         responses: {
-          200: ok("Produtos", { type: "array", items: ref("Product") }),
+          200: ok(
+            "Página de produtos",
+            ref("PaginatedProducts")
+          ),
           400: errorResponse("Parâmetro inválido")
         }
       }
     },
+
     "/api/products/filters": {
       get: {
         tags: ["Catálogo"],
         summary: "Opções de filtro (marcas e preço máximo)",
         responses: {
-          200: ok("Opções", { type: "object", additionalProperties: true })
+          200: ok("Opções", {
+            type: "object",
+            additionalProperties: true
+          })
         }
       }
     },
+
     "/api/products/batch": {
       post: {
         tags: ["Catálogo"],
         summary: "Buscar vários produtos pelos IDs",
-        requestBody: { required: true, content: json(ref("IdsInput")) },
+        requestBody: {
+          required: true,
+          content: json(ref("IdsInput"))
+        },
         responses: {
-          200: ok("Produtos", { type: "array", items: ref("Product") })
+          200: ok("Produtos", {
+            type: "array",
+            items: ref("Product")
+          })
         }
       }
     },
+
     "/api/products/suggestions": {
       get: {
         tags: ["Catálogo"],
@@ -441,14 +543,31 @@ export const openApiSpec = {
           {
             name: "search",
             in: "query",
-            description: "Trecho do título. Com menos de três caracteres, retorna uma lista vazia.",
+            description:
+              "Trecho do título. Com menos de três caracteres, retorna uma lista vazia.",
             schema: { type: "string" },
             example: "smart"
           },
-          { name: "category", in: "query", schema: { type: "string" } },
-          { name: "brand", in: "query", schema: { type: "string" } },
-          { name: "minPrice", in: "query", schema: { type: "number" } },
-          { name: "maxPrice", in: "query", schema: { type: "number" } }
+          {
+            name: "category",
+            in: "query",
+            schema: { type: "string" }
+          },
+          {
+            name: "brand",
+            in: "query",
+            schema: { type: "string" }
+          },
+          {
+            name: "minPrice",
+            in: "query",
+            schema: { type: "number" }
+          },
+          {
+            name: "maxPrice",
+            in: "query",
+            schema: { type: "number" }
+          }
         ],
         responses: {
           200: ok("Sugestões", {
@@ -466,12 +585,17 @@ export const openApiSpec = {
         }
       }
     },
+
     "/api/products/{id}": {
       get: {
         tags: ["Catálogo"],
         summary: "Buscar produto por ID",
         parameters: [
-          idParam("id", "ID do produto (ex.: apparel-2840)", "string")
+          idParam(
+            "id",
+            "ID do produto (ex.: apparel-2840)",
+            "string"
+          )
         ],
         responses: {
           200: ok("Produto", ref("Product")),
@@ -479,23 +603,32 @@ export const openApiSpec = {
         }
       }
     },
+
     "/api/categories": {
       get: {
         tags: ["Catálogo"],
         summary: "Listar categorias com contagem de produtos",
         responses: {
-          200: ok("Categorias", { type: "array", items: ref("Category") })
+          200: ok("Categorias", {
+            type: "array",
+            items: ref("Category")
+          })
         }
       }
     },
 
     // ================= ESTOQUE =================
+
     "/api/inventory/{productId}": {
       get: {
         tags: ["Estoque"],
         summary: "Estoque de um produto",
         parameters: [
-          idParam("productId", "ID do produto (mesmo _id do MongoDB)", "string")
+          idParam(
+            "productId",
+            "ID do produto (mesmo _id do MongoDB)",
+            "string"
+          )
         ],
         responses: {
           200: ok("Estoque", ref("StockLevel")),
@@ -503,32 +636,45 @@ export const openApiSpec = {
         }
       }
     },
+
     "/api/inventory/batch": {
       post: {
         tags: ["Estoque"],
         summary: "Estoque de vários produtos",
-        requestBody: { required: true, content: json(ref("IdsInput")) },
+        requestBody: {
+          required: true,
+          content: json(ref("IdsInput"))
+        },
         responses: {
-          200: ok("Estoques", { type: "array", items: ref("StockLevel") })
+          200: ok("Estoques", {
+            type: "array",
+            items: ref("StockLevel")
+          })
         }
       }
     },
 
     // ================= CARRINHO =================
+
     "/api/cart": {
       get: {
         tags: ["Carrinho"],
         summary: "Consultar carrinho",
         description:
           "Logado: `cart:{userId}` (TTL 7 dias). Visitante: `cart:guest:{uuid}` (TTL 24h, cookie criado automaticamente).",
-        responses: { 200: ok("Carrinho", ref("Cart")) }
+        responses: {
+          200: ok("Carrinho", ref("Cart"))
+        }
       },
       delete: {
         tags: ["Carrinho"],
         summary: "Esvaziar carrinho",
-        responses: { 200: ok("Carrinho vazio", ref("Cart")) }
+        responses: {
+          200: ok("Carrinho vazio", ref("Cart"))
+        }
       }
     },
+
     "/api/cart/items": {
       post: {
         tags: ["Carrinho"],
@@ -539,8 +685,16 @@ export const openApiSpec = {
             type: "object",
             required: ["productId"],
             properties: {
-              productId: { type: "string", example: "apparel-2840" },
-              quantity: { type: "integer", minimum: 1, maximum: 99, example: 2 }
+              productId: {
+                type: "string",
+                example: "apparel-2840"
+              },
+              quantity: {
+                type: "integer",
+                minimum: 1,
+                maximum: 99,
+                example: 2
+              }
             }
           })
         },
@@ -551,39 +705,57 @@ export const openApiSpec = {
         }
       }
     },
+
     "/api/cart/items/{productId}": {
       patch: {
         tags: ["Carrinho"],
         summary: "Alterar quantidade (0 remove)",
-        parameters: [idParam("productId", "ID do produto", "string")],
+        parameters: [
+          idParam("productId", "ID do produto", "string")
+        ],
         requestBody: {
           required: true,
           content: json({
             type: "object",
             required: ["quantity"],
             properties: {
-              quantity: { type: "integer", minimum: 0, maximum: 99, example: 3 }
+              quantity: {
+                type: "integer",
+                minimum: 0,
+                maximum: 99,
+                example: 3
+              }
             }
           })
         },
-        responses: { 200: ok("Carrinho atualizado", ref("Cart")) }
+        responses: {
+          200: ok("Carrinho atualizado", ref("Cart"))
+        }
       },
       delete: {
         tags: ["Carrinho"],
         summary: "Remover produto",
-        parameters: [idParam("productId", "ID do produto", "string")],
-        responses: { 200: ok("Carrinho atualizado", ref("Cart")) }
+        parameters: [
+          idParam("productId", "ID do produto", "string")
+        ],
+        responses: {
+          200: ok("Carrinho atualizado", ref("Cart"))
+        }
       }
     },
 
     // ================= ENDEREÇOS =================
+
     "/api/addresses": {
       get: {
         tags: ["Endereços"],
         summary: "Listar endereços do usuário",
         ...requiresLogin,
         responses: {
-          200: ok("Endereços", { type: "array", items: ref("Address") }),
+          200: ok("Endereços", {
+            type: "array",
+            items: ref("Address")
+          }),
           401: errorResponse("Sem login")
         }
       },
@@ -591,7 +763,10 @@ export const openApiSpec = {
         tags: ["Endereços"],
         summary: "Cadastrar endereço",
         ...requiresLogin,
-        requestBody: { required: true, content: json(ref("AddressInput")) },
+        requestBody: {
+          required: true,
+          content: json(ref("AddressInput"))
+        },
         responses: {
           201: ok("Endereço criado", ref("Address")),
           400: errorResponse("Dados inválidos"),
@@ -599,13 +774,19 @@ export const openApiSpec = {
         }
       }
     },
+
     "/api/addresses/{id}": {
       put: {
         tags: ["Endereços"],
         summary: "Alterar endereço",
         ...requiresLogin,
-        parameters: [idParam("id", "ID do endereço")],
-        requestBody: { required: true, content: json(ref("AddressInput")) },
+        parameters: [
+          idParam("id", "ID do endereço")
+        ],
+        requestBody: {
+          required: true,
+          content: json(ref("AddressInput"))
+        },
         responses: {
           200: ok("Endereço alterado", ref("Address")),
           404: errorResponse("Não encontrado")
@@ -615,7 +796,9 @@ export const openApiSpec = {
         tags: ["Endereços"],
         summary: "Remover endereço",
         ...requiresLogin,
-        parameters: [idParam("id", "ID do endereço")],
+        parameters: [
+          idParam("id", "ID do endereço")
+        ],
         responses: {
           204: { description: "Removido" },
           404: errorResponse("Não encontrado"),
@@ -625,6 +808,7 @@ export const openApiSpec = {
     },
 
     // ================= PEDIDOS =================
+
     "/api/orders/checkout": {
       post: {
         tags: ["Pedidos"],
@@ -632,7 +816,10 @@ export const openApiSpec = {
         description:
           "Lê o carrinho (Redis), busca preços (MongoDB) e, numa única transação do PostgreSQL, bloqueia e baixa o estoque e grava pedido, itens, pagamento simulado e eventos da outbox. Após o COMMIT, o carrinho é removido.",
         ...requiresLogin,
-        requestBody: { required: true, content: json(ref("CheckoutInput")) },
+        requestBody: {
+          required: true,
+          content: json(ref("CheckoutInput"))
+        },
         responses: {
           201: ok("Pedido criado", ref("Order")),
           400: errorResponse("Carrinho vazio ou dados inválidos"),
@@ -644,6 +831,7 @@ export const openApiSpec = {
         }
       }
     },
+
     "/api/orders": {
       get: {
         tags: ["Pedidos"],
@@ -658,12 +846,15 @@ export const openApiSpec = {
         }
       }
     },
+
     "/api/orders/{id}": {
       get: {
         tags: ["Pedidos"],
         summary: "Detalhe do pedido",
         ...requiresLogin,
-        parameters: [idParam("id", "ID do pedido")],
+        parameters: [
+          idParam("id", "ID do pedido")
+        ],
         responses: {
           200: ok("Pedido", ref("Order")),
           404: errorResponse("Não encontrado")
@@ -672,6 +863,7 @@ export const openApiSpec = {
     },
 
     // ================= OUTBOX =================
+
     "/api/outbox/events": {
       get: {
         tags: ["Outbox"],
@@ -688,14 +880,21 @@ export const openApiSpec = {
           {
             name: "limit",
             in: "query",
-            schema: { type: "integer", default: 50 }
+            schema: {
+              type: "integer",
+              default: 50
+            }
           }
         ],
         responses: {
-          200: ok("Eventos", { type: "array", items: ref("OutboxEvent") })
+          200: ok("Eventos", {
+            type: "array",
+            items: ref("OutboxEvent")
+          })
         }
       }
     },
+
     "/api/outbox/process": {
       post: {
         tags: ["Outbox"],
@@ -715,6 +914,7 @@ export const openApiSpec = {
     },
 
     // ================= SISTEMA =================
+
     "/health": {
       get: {
         tags: ["Sistema"],
@@ -722,7 +922,9 @@ export const openApiSpec = {
         responses: {
           200: ok("OK", {
             type: "object",
-            properties: { status: { type: "string" } }
+            properties: {
+              status: { type: "string" }
+            }
           })
         }
       }

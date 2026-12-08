@@ -8,26 +8,20 @@
 //Calcula os subtotais e o total com os preços do catálogo.
 //Impede o aumento de quantidade quando o estoque consultado não permite.
 
-
 "use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-
 import styles from "./page.module.css";
-
 import ProductThumbnail from "@/components/ProductThumbnail/ProductThumbnail";
 import { formatarPreco } from "@/utils/formatarPreco";
-
 import { useAuth } from "@/contexts/AuthContext";
 import { useCart } from "@/contexts/CartContext";
-
 import {
   apiRequest,
   type CartResponse
 } from "@/services/api";
-
 import {
   loadCartDetails,
   calculateCartTotal,
@@ -80,8 +74,7 @@ export default function Carrinho() {
     ) ?? [])
   ].join("|");
 
-  // Atualiza as informações de produtos e estoque
-  // quando o carrinho compartilhado muda.
+  //Atualiza as informações de produtos e estoque quando o carrinho compartilhado muda.
   useEffect(() => {
     if (!cart || cart.items.length === 0) {
       return;
@@ -118,7 +111,7 @@ export default function Carrinho() {
     };
   }, [cart, signature]);
 
-  // Altera quantidade no Redis.
+  //Altera quantidade no Redis.
   async function updateQuantity(
     productId: string,
     quantity: number
@@ -138,7 +131,7 @@ export default function Carrinho() {
           }
         );
 
-      // Atualiza página e cabeçalho simultaneamente.
+      //Atualiza página e cabeçalho simultaneamente.
       applyCart(updatedCart);
     } catch (err) {
       setError(
@@ -151,7 +144,7 @@ export default function Carrinho() {
     }
   }
 
-  // Remove produto no Redis.
+  //Remove produto no Redis.
   async function removeItem(productId: string) {
     if (busyId !== null) return;
 

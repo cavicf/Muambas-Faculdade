@@ -153,3 +153,52 @@
 .sugestoes li[aria-selected="true"] {
   background: var(--azul-claro);
 }
+
+/* ==========================================
+   PAGINAÇÃO DO CATÁLOGO
+   ========================================== */
+
+.paginacao {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 32px;
+  padding: 16px 0;
+}
+
+.paginacao button {
+  min-width: 40px;
+  padding: 9px 12px;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  background: white;
+  color: var(--texto);
+  font: inherit;
+  cursor: pointer;
+}
+
+.paginacao button:hover:not(:disabled) {
+  background: var(--azul-claro);
+}
+
+.paginacao button.paginaAtiva {
+  background: var(--azul);
+  border-color: var(--azul);
+  color: white;
+  font-weight: 700;
+}
+
+.paginacao button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.infoPagina {
+  width: 100%;
+  margin-top: 8px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--texto-claro);
+}

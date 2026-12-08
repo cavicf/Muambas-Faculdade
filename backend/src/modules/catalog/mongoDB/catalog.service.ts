@@ -4,9 +4,15 @@ import type { ProductFilters } from "./product.types";
 export class CatalogService {
   constructor(private repository: ProductRepository) {}
 
-  // Listar, pesquisar e filtrar produtos
-  async getProducts(filters: ProductFilters = {}) {
+
+  //Listar produtos com filtros e paginação.
+  async getProducts(
+    filters: ProductFilters = {},
+    page = 1,
+    limit = 24
+  ) {
     this.validatePriceRange(filters);
+
     const { priceOrder } = filters;
 
     if (
@@ -17,7 +23,11 @@ export class CatalogService {
       throw new Error("Ordenação inválida.");
     }
 
-    return this.repository.findProducts(filters);
+    return this.repository.findProducts(
+      filters,
+      page,
+      limit
+    );
   }
 
   async getSuggestions(filters: ProductFilters) {

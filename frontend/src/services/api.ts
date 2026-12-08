@@ -38,6 +38,14 @@ export interface CatalogProduct {
   };
 }
 
+export interface PaginatedProducts {
+  items: CatalogProduct[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
 export interface StockLevel {
   productId: string;
   quantityAvailable: number;

@@ -1,6 +1,6 @@
 import type { Db, Collection, Filter, Sort } from "mongodb";
 
-import type { Product, ProductFilters, CategorySummary } from "./product.types";
+import type { Product, ProductFilters, CategorySummary, PaginatedProducts } from "./product.types";
 
 function escapeRegex(search: string): string {
   return search.replace(
@@ -50,11 +50,15 @@ export class ProductRepository {
     return query;
   }
 
-  // Listar, pesquisar e filtrar produtos
-  async findProducts(filters: ProductFilters = {}): Promise<Product[]> {
-    const query = this.buildFilterQuery(filters);
+  //Listar, pesquisar e filtrar produtos com paginação.
+  async findProducts(
+    filters: ProductFilters = {},
+    page = 1,
+    limit = 24
+  ): Promise<PaginatedProducts> {
+    let query: Filter<Product> = this.buildFilterQuery(filters);
 
-    // Ordenação
+    //Ordenação padrão por ID.
     let sort: Sort = { _id: 1 };
 
     if (filters.priceOrder === "asc") {
@@ -65,7 +69,7 @@ export class ProductRepository {
 
     const search = filters.search?.trim();
 
-    // Pesquisa textual por termos
+    //Pesquisa textual mantendo os filtros aplicados.
     if (search) {
       const textQuery: Filter<Product> = {
         ...query,
@@ -74,37 +78,56 @@ export class ProductRepository {
         }
       };
 
-      const textSort: Sort = filters.priceOrder
-        ? sort
-        : {
+      const textCount =
+        await this.collection.countDocuments(textQuery);
+
+      if (textCount > 0) {
+        query = textQuery;
+
+        if (!filters.priceOrder) {
+          sort = {
             score: { $meta: "textScore" },
             _id: 1
           };
+        }
+      } else {
+        //Pesquisa alternativa por expressões regulares.
+        const pattern = escapeRegex(search);
 
-      const products = await this.collection
-        .find(textQuery)
-        .sort(textSort)
-        .toArray();
-
-      if (products.length > 0) {
-        return products;
+        query = {
+          ...query,
+          $or: [
+            { title: { $regex: pattern, $options: "i" } },
+            { description: { $regex: pattern, $options: "i" } },
+            { brand: { $regex: pattern, $options: "i" } },
+            { productType: { $regex: pattern, $options: "i" } },
+            { tags: { $regex: pattern, $options: "i" } }
+          ]
+        };
       }
-
-      // Tratamento dos caracteres especiais
-      const pattern = escapeRegex(search);
-
-      // Pesquisa por padrões com regex
-      query.$or = [
-        { title: { $regex: pattern, $options: "i" } },
-        { description: { $regex: pattern, $options: "i" } },
-        { brand: { $regex: pattern, $options: "i" } },
-        { productType: { $regex: pattern, $options: "i" } },
-        { tags: { $regex: pattern, $options: "i" } }
-      ];
     }
 
-    // Consultar e retornar produtos
-    return this.collection.find(query).sort(sort).toArray();
+    //Conta todos os produtos correspondentes aos filtros.
+    const total = await this.collection.countDocuments(query);
+
+    //Calcula o deslocamento da página solicitada.
+    const skip = (page - 1) * limit;
+
+    //Recupera somente os produtos da página atual.
+    const items = await this.collection
+      .find(query)
+      .sort(sort)
+      .skip(skip)
+      .limit(limit)
+      .toArray();
+
+    return {
+      items,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit)
+    };
   }
 
   // Buscar até cinco títulos que contenham o trecho digitado

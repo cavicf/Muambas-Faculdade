@@ -2,7 +2,6 @@
 "use client";
 
 import styles from "./PaymentOptions.module.css";
-
 import type {
   PaymentMethod
 } from "@/services/checkout";
