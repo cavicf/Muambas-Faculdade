@@ -7,9 +7,7 @@ import {
   useState,
   type FormEvent
 } from "react";
-
 import { apiRequest } from "@/services/api";
-
 import type {
   Address,
   AddressInput
@@ -21,7 +19,7 @@ interface CheckoutAddressProps {
   disabled?: boolean;
 }
 
-// Campos retornados pela API ViaCEP.
+//Campos retornados pela API ViaCEP.
 interface ViaCepResponse {
   cep?: string;
   logradouro?: string;
@@ -32,7 +30,7 @@ interface ViaCepResponse {
   erro?: boolean;
 }
 
-// Valores iniciais do formulário.
+//Valores iniciais do formulário.
 const EMPTY_ADDRESS: AddressInput = {
   recipientName: "",
   street: "",
@@ -44,7 +42,7 @@ const EMPTY_ADDRESS: AddressInput = {
   postalCode: ""
 };
 
-// Remove caracteres não numéricos e formata o CEP.
+//Remove caracteres não numéricos e formata o CEP.
 function formatCep(value: string): string {
   const digits = value.replace(/\D/g, "").slice(0, 8);
 
@@ -75,12 +73,12 @@ export default function CheckoutAddress({
   const [error, setError] =
     useState<string | null>(null);
 
-  // Dados controlados do novo endereço.
+  //Dados controlados do novo endereço.
   const [form, setForm] = useState<AddressInput>({
     ...EMPTY_ADDRESS
   });
 
-  // Controle da consulta de CEP.
+  //Controle da consulta de CEP.
   const [cepLoading, setCepLoading] =
     useState(false);
 
@@ -90,12 +88,12 @@ export default function CheckoutAddress({
   const [cepFound, setCepFound] =
     useState(false);
 
-  // Permite cancelar consultas antigas.
+  //Permite cancelar consultas antigas.
   const cepController = useRef<AbortController | null>(
     null
   );
 
-  // Aguarda um pequeno intervalo após digitar o CEP.
+  //Aguarda um pequeno intervalo após digitar o CEP.
   const cepTimer = useRef<
     ReturnType<typeof setTimeout> | null
   >(null);
@@ -140,8 +138,7 @@ export default function CheckoutAddress({
     };
   }, [onSelect]);
 
-  // Cancela requisições e temporizadores
-  // caso o componente seja desmontado.
+  //Cancela requisições e temporizadores caso o componente seja desmontado.
   useEffect(() => {
     return () => {
       if (cepTimer.current !== null) {
@@ -203,7 +200,7 @@ export default function CheckoutAddress({
         return;
       }
 
-      // CEP com formato válido, mas inexistente.
+      //CEP com formato válido, mas inexistente.
       if (data.erro) {
         setCepFound(false);
 
@@ -214,8 +211,7 @@ export default function CheckoutAddress({
         return;
       }
 
-      // Preenche automaticamente os campos
-      // retornados pelo ViaCEP.
+      //Preenche automaticamente os campos retornados pelo ViaCEP.
       setForm((current) => ({
         ...current,
         postalCode: formatCep(digits),
@@ -261,13 +257,13 @@ export default function CheckoutAddress({
       .replace(/\D/g, "")
       .slice(0, 8);
 
-    // Atualiza o campo com máscara.
+    //Atualiza o campo com máscara.
     updateField(
       "postalCode",
       formatCep(digits)
     );
 
-    // Cancela consultas anteriores.
+    //Cancela consultas anteriores.
     if (cepTimer.current !== null) {
       clearTimeout(cepTimer.current);
     }
@@ -278,7 +274,7 @@ export default function CheckoutAddress({
     setCepFound(false);
     setCepLoading(false);
 
-    // Consulta automaticamente ao completar 8 dígitos.
+    //Consulta automaticamente ao completar 8 dígitos.
     if (digits.length === 8) {
       setCepLoading(true);
 
@@ -288,7 +284,7 @@ export default function CheckoutAddress({
     }
   }
 
-  // Permite tentar novamente a consulta.
+  //Permite tentar novamente a consulta.
   function retryCepLookup() {
     const digits = form.postalCode.replace(/\D/g, "");
 
@@ -347,16 +343,16 @@ export default function CheckoutAddress({
         }
       );
 
-      // Adiciona o endereço à lista.
+      //Adiciona o endereço à lista.
       setAddresses((current) => [
         ...current,
         created
       ]);
 
-      // Seleciona automaticamente o endereço criado.
+      //Seleciona automaticamente o endereço criado.
       onSelect(created.id);
 
-      // Limpa o formulário.
+      //Limpa o formulário.
       setForm({ ...EMPTY_ADDRESS });
       setCepMessage(null);
       setCepFound(false);

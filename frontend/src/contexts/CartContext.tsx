@@ -1,5 +1,5 @@
-//considera mudanças de usuário: quando alguém faz login ou logout, 
-//o carrinho precisa ser consultado novamente, porque a chave utilizada no Redis pode mudar
+//Considera mudanças de usuário: quando alguém faz login ou logout, o carrinho
+//precisa ser consultado novamente, porque a chave utilizada no Redis pode mudar
 
 "use client";
 
@@ -12,12 +12,10 @@ import {
   useState,
   type ReactNode
 } from "react";
-
 import {
   apiRequest,
   type CartResponse
 } from "@/services/api";
-
 import { useAuth } from "@/contexts/AuthContext";
 
 interface CartSnapshot {
@@ -49,8 +47,7 @@ export function CartProvider({
     authError
   } = useAuth();
 
-  // Diferencia visitante, usuário logado
-  // e autenticação ainda não verificada.
+  //Diferencia visitante, usuário logado e autenticação ainda não verificada.
   const scope = authLoading
     ? "checking"
     : authError
@@ -65,8 +62,7 @@ export function CartProvider({
     error: null
   });
 
-  // Impede respostas antigas de sobrescrever
-  // operações mais recentes.
+  //Impede respostas antigas de sobrescrever operações mais recentes.
   const requestId = useRef(0);
 
   const refreshCart = useCallback(async () => {
@@ -102,8 +98,7 @@ export function CartProvider({
     }
   }, [scope]);
 
-  // Consulta o carrinho inicialmente e quando
-  // o usuário faz login ou logout.
+  //Consulta o carrinho inicialmente e quando o usuário faz login ou logout.
   useEffect(() => {
     if (
       scope === "checking" ||
@@ -153,8 +148,7 @@ export function CartProvider({
     };
   }, [scope]);
 
-  // Atualiza o estado com a resposta já devolvida
-  // por POST, PATCH ou DELETE.
+  //Atualiza o estado com a resposta já devolvida por POST, PATCH ou DELETE.
   const applyCart = useCallback(
     (updatedCart: CartResponse) => {
       ++requestId.current;
@@ -168,7 +162,7 @@ export function CartProvider({
     [scope]
   );
 
-  // Só exibe dados pertencentes ao usuário atual.
+  //Só exibe dados pertencentes ao usuário atual.
   const current =
     snapshot.scope === scope ? snapshot : null;
 

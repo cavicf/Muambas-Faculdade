@@ -1,11 +1,11 @@
-//arquivo implementa as operações do banco de dados:
+//Arquivo que implementa as operações do banco de dados:
 
-//Método	    Comando Redis	        Objetivo
-//getItems()	HGETALL	                Consultar itens
+//Método	      Comando Redis	          Objetivo
+//getItems()	  HGETALL	                Consultar itens
 //addItem()	    EVAL com HSET e EXPIRE	Somar quantidades com limite
-//setQuantity()	HSET	                Alterar quantidade
-//removeItem()	HDEL	                Remover produto
-//clear()	    DEL	                    Esvaziar carrinho
+//setQuantity()	HSET	                  Alterar quantidade
+//removeItem()	HDEL	                  Remover produto
+//clear()	      DEL	                    Esvaziar carrinho
 
 
 import type { RedisConnection } from "../../../config/redis/redis";
@@ -17,8 +17,8 @@ export class CartRepository {
     private readonly redis: RedisConnection
   ) {}
 
-  // Recupera todos os itens do carrinho.
-  // O Redis utiliza um Hash: productId -> quantity.
+  //Recupera todos os itens do carrinho.
+  //O Redis utiliza um Hash: productId -> quantity.
   async getItems(
     context: CartContext
   ): Promise<CartItem[]> {
@@ -32,14 +32,11 @@ export class CartRepository {
     );
   }
 
-  // Adiciona unidades de um produto ao carrinho.
-  //
-  // O script Lua garante que a verificacao e a soma
-  // sejam atomicas, respeitando o limite de 99 unidades.
-  //
-  // O TTL e definido pelo tipo de carrinho:
-  // visitante: 24 horas
-  // usuario: 7 dias
+  //Adiciona unidades de um produto ao carrinho.
+  //O script Lua garante que a verificacao e a soma sejam atomicas, respeitando o limite de 99 unidades.
+  //O TTL e definido pelo tipo de carrinho:
+  // - visitante: 24 horas
+  // - usuario: 7 dias
   async addItem(
     context: CartContext,
     productId: string,
@@ -74,8 +71,8 @@ export class CartRepository {
     return result === 1;
   }
 
-  // Substitui a quantidade de um produto.
-  // Tambem renova a validade do carrinho.
+  //Substitui a quantidade de um produto.
+  //Tambem renova a validade do carrinho.
   async setQuantity(
     context: CartContext,
     productId: string,
@@ -88,8 +85,8 @@ export class CartRepository {
       .exec();
   }
 
-  // Remove um produto especifico.
-  // Se o Hash continuar existindo, renova seu TTL.
+  //Remove um produto especifico.
+  //Se o Hash continuar existindo, renova seu TTL.
   async removeItem(
     context: CartContext,
     productId: string
@@ -101,14 +98,12 @@ export class CartRepository {
       .exec();
   }
 
-  // Mescla o carrinho de origem (visitante) no de destino (usuário).
-  //
-  // Executado de forma atômica por script Lua:
+  //Mescla o carrinho de origem (visitante) no de destino (usuário).
+  //Executado de forma atômica por script Lua:
   // - soma as quantidades de cada produto, respeitando o limite de 99;
   // - renova o TTL do carrinho de destino;
   // - apaga o carrinho de origem.
-  //
-  // Retorna quantos produtos diferentes foram mesclados.
+  //Retorna quantos produtos diferentes foram mesclados.
   async merge(
     source: CartContext,
     target: CartContext
@@ -141,7 +136,7 @@ export class CartRepository {
     return Number(result);
   }
 
-  // Esvazia o carrinho e remove sua chave do Redis.
+  //Esvazia o carrinho e remove sua chave do Redis.
   async clear(
     context: CartContext
   ): Promise<void> {

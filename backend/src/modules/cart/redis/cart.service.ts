@@ -1,12 +1,8 @@
 //Responsável pelas validações e pelo comportamento das operações do carrinho.
 
-
 import type { CatalogService } from "../../catalog/mongoDB/catalog.service";
-
 import { CartRepository } from "./cart.repository";
-
 import type { CartContext } from "./cart.context";
-
 import {
   CartError,
   type CartResponse
@@ -18,7 +14,7 @@ export class CartService {
     private readonly catalog: CatalogService
   ) {}
 
-  // Verifica se o corpo da requisicao e valido.
+  //Verifica se o corpo da requisicao e valido.
   private validateBody(
     body: unknown
   ): Record<string, unknown> {
@@ -36,7 +32,7 @@ export class CartService {
     return body as Record<string, unknown>;
   }
 
-  // Verifica o formato do identificador do produto.
+  //Verifica o formato do identificador do produto.
   private validateProductId(
     productId: unknown
   ): string {
@@ -54,8 +50,8 @@ export class CartService {
     return productId;
   }
 
-  // Confirma que o produto existe no MongoDB.
-  // O estoque sera validado pelo PostgreSQL no checkout.
+  //Confirma que o produto existe no MongoDB.
+  //O estoque sera validado pelo PostgreSQL no checkout.
   private async validateProduct(
     productId: unknown
   ): Promise<string> {
@@ -73,8 +69,8 @@ export class CartService {
     return id;
   }
 
-  // Valida quantidades de 1 a 99.
-  // Na atualizacao, zero permite remover o item.
+  //Valida quantidades de 1 a 99.
+  //Na atualizacao, zero permite remover o item.
   private validateQuantity(
     value: unknown,
     allowZero = false

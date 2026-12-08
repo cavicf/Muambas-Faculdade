@@ -1,9 +1,14 @@
 import "dotenv/config";
-
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import swaggerUi from "swagger-ui-express";
+
+// ==============================================
+// SEGURANÇA - Proteção contra CSRF
+// ==============================================
+
+import { requireTrustedOrigin } from "./shared/request-security";
 
 // ==============================================
 // MONGODB - Conexão e catálogo
@@ -85,23 +90,81 @@ async function main() {
 
   const port = Number(process.env.PORT ?? 3001);
 
-  // Permite requisições do frontend Next.js.
-  //
-  // credentials: true é necessário para que
-  // o navegador envie cookies nas requisições.
+  // ==============================================
+  // SEGURANÇA - Configuração do ambiente
+  // ==============================================
+
+  //Origem autorizada do frontend Next.js.
+  const frontendOrigin =
+    process.env.FRONTEND_ORIGIN ??
+    "http://localhost:3000";
+
+  //Origem do próprio backend, incluindo Swagger.
+  const backendOrigin =
+    process.env.BACKEND_ORIGIN ??
+    `http://localhost:${port}`;
+
+  //Segredo utilizado para assinar e validar o cookie do carrinho visitante.
+  //Deve estar definido no arquivo .env.
+  //O valor nunca deve ser enviado ao navegador.
+  const cookieSecret = process.env.COOKIE_SECRET;
+
+  if (
+    !cookieSecret ||
+    Buffer.byteLength(cookieSecret, "utf8") < 32
+  ) {
+    throw new Error(
+      "COOKIE_SECRET deve possuir pelo menos 32 bytes."
+    );
+  }
+
+  // ==============================================
+  // CORS - Comunicação com o frontend
+  // ==============================================
+
+  //Permite requisições do frontend Next.js.
+  //credentials: true permite o envio de cookies nas requisições feitas pelo navegador.
   app.use(
     cors({
-      origin: "http://localhost:3000",
+      origin: frontendOrigin,
       credentials: true
     })
   );
 
-  // Permite receber dados no formato JSON.
+  // ==============================================
+  // MIDDLEWARES - JSON e cookies
+  // ==============================================
+
+  //Permite receber dados no formato JSON.
   app.use(express.json());
 
-  // Permite que o Express interprete os cookies
-  // (muambas_guest do visitante e muambas_session do login).
-  app.use(cookieParser());
+  //Interpreta os cookies recebidos.
+  //O segredo permite verificar os cookies assinados por meio de req.signedCookies.
+  //O cookie de login permanece validado pelo Redis.
+  app.use(cookieParser(cookieSecret));
+
+  // ==============================================
+  // SEGURANÇA - Proteção contra CSRF
+  // ==============================================
+
+  // Verifica a origem de requisições que modificam dados, como POST, PUT, PATCH e DELETE.
+  //São aceitas as origens autorizadas do frontend e do próprio backend (Swagger).
+  //Requisições com origem ausente ou não autorizada serão recusadas com HTTP 403.
+  const trustedOriginMiddleware = requireTrustedOrigin([
+    frontendOrigin,
+    backendOrigin
+  ]);
+
+  // Aplica a proteção aos módulos relacionados à autenticação, ao carrinho e às compras.
+  //As rotas da Outbox permanecem inalteradas.
+  for (const route of [
+    "/api/auth",
+    "/api/cart",
+    "/api/addresses",
+    "/api/orders"
+  ]) {
+    app.use(route, trustedOriginMiddleware);
+  }
 
   // ==============================================
   // CONEXÕES COM OS BANCOS
@@ -122,8 +185,7 @@ async function main() {
   // REDIS - Carrinho e sessões
   // ==============================================
 
-  // Reutilizamos o CatalogService para verificar
-  // se os produtos existem no MongoDB.
+  //Reutilizamos o CatalogService para verificar se os produtos existem no MongoDB.
   const cartService = new CartService(
     new CartRepository(redis),
     catalogService
@@ -135,16 +197,23 @@ async function main() {
   // POSTGRESQL - Domínio transacional
   // ==============================================
 
-  const authService = new AuthService(new UserRepository(), sessionRepository);
+  const authService = new AuthService(
+    new UserRepository(),
+    sessionRepository
+  );
 
-  const addressService = new AddressService(new AddressRepository());
+  const addressService = new AddressService(
+    new AddressRepository()
+  );
 
   const inventoryRepository = new InventoryRepository();
-  const inventoryService = new InventoryService(inventoryRepository);
+  const inventoryService = new InventoryService(
+    inventoryRepository
+  );
 
   const outboxRepository = new OutboxRepository();
 
-  // O checkout integra os três bancos (Seção 5 do relatório).
+  //O checkout integra os três bancos (Seção 5 do relatório).
   const orderService = new OrderService(
     new OrderRepository(),
     inventoryRepository,
@@ -154,28 +223,62 @@ async function main() {
     catalogService
   );
 
-  const outboxProcessor = new OutboxProcessor(outboxRepository, productRepository);
+  const outboxProcessor = new OutboxProcessor(
+    outboxRepository,
+    productRepository
+  );
 
   // ==============================================
   // AUTENTICAÇÃO
   // ==============================================
 
-  // Identifica o usuário (req.user) a partir de session:{tokenId}.
-  // Precisa vir antes das rotas: o carrinho usa cart:{userId}
-  // quando há login, e cart:guest:{uuid} quando não há.
-  app.use("/api", createAuthenticate(sessionRepository));
+  // Identifica o usuário (req.user) a partir de session:{tokenId}, armazenado no Redis.
+  //Precisa vir antes das rotas:
+  // - Usuário autenticado: cart:{userId}
+  // - Visitante: cart:guest:{uuid}
+  app.use(
+    "/api",
+    createAuthenticate(sessionRepository)
+  );
 
   // ==============================================
   // ROTAS
   // ==============================================
 
-  app.use("/api", createAuthRoutes(authService, cartService));
-  app.use("/api", createCatalogRoutes(catalogService));
-  app.use("/api", createInventoryRoutes(inventoryService));
-  app.use("/api", createCartRoutes(cartService));
-  app.use("/api", createAddressRoutes(addressService));
-  app.use("/api", createOrderRoutes(orderService));
-  app.use("/api", createOutboxRoutes(outboxRepository, outboxProcessor));
+  app.use(
+    "/api",
+    createAuthRoutes(authService, cartService)
+  );
+
+  app.use(
+    "/api",
+    createCatalogRoutes(catalogService)
+  );
+
+  app.use(
+    "/api",
+    createInventoryRoutes(inventoryService)
+  );
+
+  app.use(
+    "/api",
+    createCartRoutes(cartService)
+  );
+
+  app.use(
+    "/api",
+    createAddressRoutes(addressService)
+  );
+
+  app.use(
+    "/api",
+    createOrderRoutes(orderService)
+  );
+
+  app.use(
+    "/api",
+    createOutboxRoutes(outboxRepository, outboxProcessor)
+  );
 
   // ==============================================
   // SWAGGER
@@ -185,8 +288,7 @@ async function main() {
     res.json(openApiSpec);
   });
 
-  // withCredentials: o Swagger envia o cookie de sessão
-  // definido pelo login nas chamadas seguintes.
+  //withCredentials: o Swagger envia o cookie de sessão definido pelo login nas chamadas seguintes.
   app.use(
     "/docs",
     swaggerUi.serve,
@@ -218,15 +320,16 @@ async function main() {
     console.log(
       `Servidor rodando em http://localhost:${port}`
     );
+
     console.log(
       `Swagger disponível em http://localhost:${port}/docs`
     );
   });
 
-  // Sincronização PostgreSQL -> MongoDB em segundo plano.
+  //Sincronização PostgreSQL -> MongoDB em segundo plano.
   outboxProcessor.start(OUTBOX_INTERVAL_MS);
 
-  // Encerra o servidor e as conexões com os bancos.
+  //Encerra o servidor e as conexões com os bancos.
   function shutdown() {
     outboxProcessor.stop();
 

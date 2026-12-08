@@ -12,8 +12,7 @@ export interface CartDetails {
   inventory: Record<string, number>;
 }
 
-// Busca títulos e preços no MongoDB,
-// além do estoque oficial no PostgreSQL.
+//Busca títulos e preços no MongoDB, além do estoque oficial no PostgreSQL.
 export async function loadCartDetails(
   cart: CartResponse
 ): Promise<CartDetails> {
@@ -53,8 +52,8 @@ export async function loadCartDetails(
   };
 }
 
-// Calcula o total apresentado na interface.
-// O backend recalcula o valor ao confirmar a compra.
+//Calcula o total apresentado na interface.
+//O backend recalcula o valor ao confirmar a compra.
 export function calculateCartTotal(
   cart: CartResponse,
   details: CartDetails
@@ -70,7 +69,7 @@ export function calculateCartTotal(
   }, 0);
 }
 
-// Identifica produtos inexistentes ou estoque insuficiente.
+//Identifica produtos inexistentes ou estoque insuficiente.
 export function hasCartStockProblem(
   cart: CartResponse,
   details: CartDetails

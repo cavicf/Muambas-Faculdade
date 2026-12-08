@@ -270,12 +270,3 @@ async function main() {
 }
 
 void main();
-
-// TODO (AUTH):
-// Os usuarios sao consultados diretamente
-// do seed PostgreSQL apenas para teste.
-//
-// Na proxima entrega, substituir este fluxo
-// pelo login com validacao de credenciais.
-//
-// O token sera criado somente apos autenticacao.
